@@ -159,6 +159,17 @@ return { activateRuntime: () => { runtimeActive = true; }, onActivate, onEnable,
         marker = "if (settings.slowBurnEnabled) sections.push('These suggestions are subordinate"
         assert source.count(marker) == 1
         source = source.replace(marker, "if (settings.slowBurnEnabled && !slowBurnProgress(settings).canConclude) sections.push('These suggestions are subordinate", 1)
+        # Stage-five variety guidance belongs only to an explicit stage lock.
+        marker = """        lines.push('STAGE LOCKED BY USER: remain within the current stage until the lock is released. Deepen it without escalating or regressing.');"""
+        assert source.count(marker) == 1
+        source = source.replace(marker, marker + """
+        if (settings.slowBurnEnabled && progress.stage === 5) {
+            lines.push(
+                'STAGE-5 LOCK — NARRATIVE VARIETY: This lock is an internal pacing constraint, not a requirement for the character to consciously hold back or struggle for control. Do not mention the lock or turn it into a character motive.',
+                'Remaining at stage 5 does not imply an imminent climax. Do not invent that imminence or repeatedly use restraint, suppression, or barely holding on as the mechanism for keeping the scene open.',
+                'Stay within the current stage while introducing fresh, character-consistent dialogue, interactions, reactions, and changes in atmosphere. Preserve established facts; do not replay the same beat in different words or force an unrelated event. The existing stage cap and completion rules still apply.',
+            );
+        }""", 1)
     helpers, exports = feature_api(kind)
     api = api.replace('return {\n    allowSharedHints:', 'return {' + exports + '\n    allowSharedHints:', 1) if kind == 'nsfw' else api.replace('return { handoffReport:', 'return {' + exports + ' handoffReport:', 1)
     source += helpers

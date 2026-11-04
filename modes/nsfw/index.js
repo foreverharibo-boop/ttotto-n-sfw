@@ -2383,6 +2383,13 @@ function buildSlowBurnLines(settings) {
     }
     if (progress.locked) {
         lines.push('STAGE LOCKED BY USER: remain within the current stage until the lock is released. Deepen it without escalating or regressing.');
+        if (settings.slowBurnEnabled && progress.stage === 5) {
+            lines.push(
+                'STAGE-5 LOCK — NARRATIVE VARIETY: This lock is an internal pacing constraint, not a requirement for the character to consciously hold back or struggle for control. Do not mention the lock or turn it into a character motive.',
+                'Remaining at stage 5 does not imply an imminent climax. Do not invent that imminence or repeatedly use restraint, suppression, or barely holding on as the mechanism for keeping the scene open.',
+                'Stay within the current stage while introducing fresh, character-consistent dialogue, interactions, reactions, and changes in atmosphere. Preserve established facts; do not replay the same beat in different words or force an unrelated event. The existing stage cap and completion rules still apply.',
+            );
+        }
     } else if (progress.stageRemaining > 0) {
         lines.push(`Remain in the current stage for at least ${progress.stageRemaining} more CHARACTER response(s) before entering the next stage.`);
     } else if (progress.stage < 6) {

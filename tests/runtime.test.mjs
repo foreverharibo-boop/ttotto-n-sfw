@@ -13,6 +13,41 @@ const sfw = { location: 'Room || 방', time: 'Morning || 아침', environment: '
 const nsfw = { location: 'Room || 방', characters: { A: { clothing: 'Coat || 코트', position: 'Chair || 의자', contact: 'Hand || 손' } }, acts: ['Talk || 대화'], dialogue_beats: ['Question || 질문'], heat: 8, stage: 4, next: ['Listen || 듣기'] };
 const tags = (heat = 8) => `<scene_state>${JSON.stringify({ ...nsfw, heat })}</scene_state><sfw_scene>${JSON.stringify(sfw)}</sfw_scene>`;
 
+test('NSFW stage-five variety guidance follows lock changes without leaking into SFW', async () => {
+    const r = setup(); await r.runtime.start({ withUi: false });
+    try {
+        r.context.chat.push({ mes: 'Current reply.' + tags(8).replace('"stage":4', '"stage":5') });
+        r.source.emit('MESSAGE_RECEIVED', 0);
+        const config = r.runtime.settings().engines.nsfw;
+        config.slowBurnEnabled = true;
+        const meta = r.runtime.features.nsfw.getChatMeta();
+        const guidance = /STAGE-5 LOCK — NARRATIVE VARIETY/;
+        const prepare = async () => {
+            await r.runtime.intercept([], 0, null, 'normal');
+            return r.prompts[PROMPT_KEY];
+        };
+        assert.doesNotMatch(await prepare(), guidance);
+        meta.slowBurnLocked = true;
+        assert.match(await prepare(), guidance);
+        assert.match(r.prompts[PROMPT_KEY], /ABSOLUTE NO-CONCLUSION LOCK/);
+        meta.slowBurnLocked = false;
+        assert.doesNotMatch(await prepare(), guidance);
+        meta.slowBurnLocked = true;
+        for (const stage of [1, 2, 3, 4, 6]) {
+            meta.slowBurnStageOverride = stage;
+            assert.doesNotMatch(await prepare(), guidance);
+        }
+        meta.slowBurnStageOverride = 5;
+        assert.match(await prepare(), guidance);
+        config.slowBurnEnabled = false;
+        assert.doesNotMatch(await prepare(), guidance);
+        const sfwFeature = r.runtime.features.sfw;
+        sfwFeature.getSettings().slowBurnEnabled = true;
+        Object.assign(sfwFeature.getChatMeta(), { slowBurnStageOverride: 5, slowBurnLocked: true });
+        assert.doesNotMatch(sfwFeature.buildInjection(), guidance);
+    } finally { r.runtime.stop(); }
+});
+
 test('Archive cleanup during recovered-message hooks keeps both records and narrative diagnostics valid', async () => {
     const r = setup(); await r.runtime.start({ withUi: false });
     try {
