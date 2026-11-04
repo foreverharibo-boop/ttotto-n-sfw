@@ -432,7 +432,7 @@ const SLOW_BURN_STAGES = Object.freeze([
     { en: 'Initial light contact', ko: '가벼운 접촉' },
     { en: 'Deepening contact and reactions', ko: '접촉과 반응 심화' },
     { en: 'Explicit escalation', ko: '본격적인 전개' },
-    { en: 'Final phase actually reached', ko: '마지막 국면' },
+    { en: 'Final phase', ko: '마지막 국면' },
 ]);
 
 const SLOW_BURN_STAGE_REPORT_RULES = [
@@ -2190,7 +2190,7 @@ function stageHeatConflict(state) {
         && stage >= 1 && stage <= 2 && heat >= 7;
 }
 
-function slowBurnStageInfo() {
+function reportedSlowBurnStageInfo() {
     const meta = getChatMeta(false);
     const override = Number(meta?.slowBurnStageOverride);
     if (Number.isFinite(override) && override >= 1 && override <= 6) {
@@ -2224,6 +2224,7 @@ function resetSlowBurnSession(meta = getChatMeta(false)) {
     meta.slowBurnSessionActive = false;
     meta.slowBurnSessionStartAssistantCount = null;
     meta.slowBurnTurnSession = null;
+    meta.slowBurnAutoStage = null;
     meta.slowBurnRecoveryPending = false;
     meta.slowBurnTargetActive = false;
 }
@@ -2235,6 +2236,8 @@ function startSlowBurnSessionIfNeeded() {
     meta.slowBurnSessionActive = true;
     meta.slowBurnSessionStartAssistantCount = assistantMessages().length;
     meta.slowBurnTurnSession = beginTurnSession(getContext().chat, isPendingAssistant);
+    meta.slowBurnAutoStage = null;
+    scheduledSlowBurnState(settings);
     meta.slowBurnRecoveryPending = false;
     saveChatMeta();
     return true;
@@ -2279,7 +2282,8 @@ function slowBurnProgress(settings = getSettings()) {
     const requiredTurns = SLOW_BURN_MIN_TURNS[settings.slowBurnIntensity] ?? SLOW_BURN_MIN_TURNS.slow;
     const counter = slowBurnTurnProgress();
     const sessionTurns = counter.messages.length;
-    const turns = consecutiveSlowBurnTurns(stage, counter.messages);
+    const scheduled = scheduledSlowBurnState(settings);
+    const turns = scheduled?.turns ?? consecutiveSlowBurnTurns(stage, counter.messages);
     const meta = getChatMeta(false);
     const locked = Boolean(meta?.slowBurnLocked);
     const sessionRemaining = Math.max(0, requiredTurns - sessionTurns);
@@ -2302,7 +2306,7 @@ function slowBurnProgress(settings = getSettings()) {
         canConclude,
         recoveryPending: Boolean(meta?.slowBurnRecoveryPending),
         target,
-        maxStage: canAdvance ? Math.min(6, stage + 1) : stage,
+        maxStage: scheduled ? stage : (canAdvance ? Math.min(6, stage + 1) : stage),
     };
 }
 
@@ -2368,7 +2372,8 @@ function buildSlowBurnLines(settings) {
         `SLOW-BURN SESSION: ${progress.sessionTurns}/${progress.requiredTurns} CHARACTER responses completed since this mode was activated.`,
         `CURRENT STAGE ${progress.stage}/6: ${current.en}.`,
         `MAXIMUM CHARACTER-INITIATED STAGE THIS RESPONSE: ${progress.maxStage}/6 (${maximum.en}).`,
-        'HARD RULE: Advance by at most one stage per response. Never begin and complete a new stage in the same response. Add one meaningful new beat while giving the current beat room to breathe.',
+        'TURN-BASED PROGRESSION: The extension advances the current pacing stage after the configured number of completed CHARACTER replies, unless the user locks it. Follow the assigned current stage in this response; do not wait for a model-reported stage to grant permission or remain in the previous stage merely because an older report has a lower number. This assigned stage is a pacing instruction, not a claim that an event has already happened. Keep factual reports truthful.',
+        'HARD RULE: Stay within the assigned stage for this response. Add one meaningful new beat while giving the current beat room to breathe. Do not independently skip to a later stage.',
         'Slow burn means fresh tension, dialogue, reaction, and sensory detail — not repeating the same action, freezing the scene, padding, or rephrasing what already happened.',
         'Do not skip ahead, summarize omitted progression, fade to black, jump forward in time, cut to an aftermath, or move to a new scene.',
     ];
@@ -2391,7 +2396,7 @@ function buildSlowBurnLines(settings) {
             );
         }
     } else if (progress.stageRemaining > 0) {
-        lines.push(`Remain in the current stage for at least ${progress.stageRemaining} more CHARACTER response(s) before entering the next stage.`);
+        lines.push(`Remain in the current stage for at least ${progress.stageRemaining} more CHARACTER response(s) before the extension assigns the next stage.`);
     } else if (progress.stage < 6) {
         lines.push('You may enter the next stage if it follows naturally, but you are not required to do so.');
     } else if (progress.canConclude) {
@@ -3150,6 +3155,7 @@ function renderSlowBurnPanel(settings) {
     const sourceLabel = {
         manual: '수동 선택',
         reported: 'AI 단계 감지',
+        scheduled: '턴 수에 따른 자동 진행',
         conflict: '온도·단계 불일치, 재확인 대기',
         heat: '온도에서 감지',
         unknown: '유효한 단계 보고 대기',
@@ -3169,7 +3175,7 @@ function renderSlowBurnPanel(settings) {
     element('tns-slow-burn-next').textContent = progress.stage === null ? '1단계 직접 선택' : '다음 ▶';
     element('tns-slow-burn-prev').disabled = progress.stage <= 1;
     element('tns-slow-burn-next').disabled = progress.stage >= 6;
-    element('tns-slow-burn-auto').disabled = progress.source !== 'manual' && !progress.locked;
+    element('tns-slow-burn-auto').disabled = !getChatMeta(false)?.slowBurnAutoStage && progress.source !== 'manual' && !progress.locked;
 }
 
 function renderCardLinkPanel(settings) {
@@ -3839,6 +3845,7 @@ function bindUi() {
         const meta = getChatMeta();
         const current = slowBurnStageInfo().stage ?? 0;
         meta.slowBurnStageOverride = Math.max(1, Math.min(6, current + offset));
+        anchorSlowBurnStage(meta.slowBurnStageOverride);
         saveChatMeta();
         updateUi();
     };
@@ -3846,6 +3853,7 @@ function bindUi() {
     element('tns-slow-burn-next').addEventListener('click', () => setSlowBurnStage(1));
     element('tns-slow-burn-lock').addEventListener('click', () => {
         const meta = getChatMeta();
+        const before = slowBurnProgress();
         if (meta.slowBurnLocked) {
             meta.slowBurnLocked = false;
             meta.slowBurnStageOverride = null;
@@ -3855,6 +3863,7 @@ function bindUi() {
             meta.slowBurnStageOverride = stage;
             meta.slowBurnLocked = true;
         }
+        anchorSlowBurnStage(before.stage, Math.min(before.turns, before.requiredTurns));
         saveChatMeta();
         updateUi();
     });
@@ -3901,6 +3910,7 @@ function bindUi() {
     element('tns-clear-state').addEventListener('click', () => {
         const meta = getChatMeta();
         meta.manualState = null;
+        meta.slowBurnAutoStage = null;
         meta.ignoredActs = [];
         meta.ignoredDialogueBeats = [];
         meta.slowBurnStageOverride = null;
@@ -4255,6 +4265,69 @@ function slowBurnTurnProgress() {
     if (result.changed) saveChatMeta();
     return result;
 }
+
+// BEGIN slow-burn-auto.js
+// Pacing stages are controlled by completed logical replies, independently of
+// the model's factual stage report. Keep the report untouched for scene memory.
+function anchorSlowBurnStage(stage, credit = 0) {
+    const meta = getChatMeta(false), settings = getSettings();
+    if (!meta || !Number.isInteger(stage) || stage < 1 || stage > 6) return null;
+    meta.slowBurnAutoStage = {
+        version: 1, stage, credit: Math.max(0, credit),
+        required: SLOW_BURN_MIN_TURNS[settings.slowBurnIntensity] ?? SLOW_BURN_MIN_TURNS.slow,
+        locked: Boolean(meta.slowBurnLocked), override: meta.slowBurnStageOverride ?? null,
+        baseline: beginTurnSession(getContext().chat, isPendingAssistant),
+    };
+    saveChatMeta();
+    return meta.slowBurnAutoStage;
+}
+
+function scheduledSlowBurnState(settings = getSettings()) {
+    const meta = getChatMeta(false);
+    if (!settings.slowBurnEnabled || !meta?.slowBurnSessionActive || !isFullyArmed()) return null;
+    if (settings.developerMode && meta.slowBurnTargetActive) {
+        if (meta.slowBurnAutoStage) { meta.slowBurnAutoStage = null; saveChatMeta(); }
+        return null;
+    }
+    const latest = assistantMessages().at(-1);
+    const pending = isPendingAssistant(latest) || Boolean(latest?.gen_started && !latest.gen_finished);
+    if (reportedSlowBurnStageInfo().stage === null && !(meta.slowBurnAutoStage && pending)) return null;
+    const required = SLOW_BURN_MIN_TURNS[settings.slowBurnIntensity] ?? SLOW_BURN_MIN_TURNS.slow;
+    const locked = Boolean(meta.slowBurnLocked), override = meta.slowBurnStageOverride ?? null;
+    let schedule = meta.slowBurnAutoStage;
+    const valueOf = plan => {
+        const count = sessionTurns({ slowBurnSessionActive: true, slowBurnTurnSession: plan.baseline }, getContext().chat, isPendingAssistant).messages.length + plan.credit;
+        const steps = plan.locked ? 0 : Math.min(6 - plan.stage, Math.floor(count / plan.required));
+        return { stage: plan.stage + steps, turns: count - steps * plan.required, source: plan.locked ? 'manual' : 'scheduled' };
+    };
+    if (schedule?.version !== 1 || !Number.isInteger(schedule.stage) || schedule.stage < 1 || schedule.stage > 6
+        || !schedule.baseline || !Number.isFinite(schedule.credit) || !(schedule.required >= 1)) {
+        const initial = reportedSlowBurnStageInfo();
+        if (initial.stage === null) return null;
+        // Adopt at most one completed stage from older saved sessions.
+        const credit = Math.min(required, consecutiveSlowBurnTurns(initial.stage));
+        schedule = anchorSlowBurnStage(initial.stage, credit);
+    }
+    const previous = valueOf(schedule);
+    const explicitStage = Number(override);
+    const changedManualStage = override !== schedule.override && override !== null
+        && Number.isInteger(explicitStage) && explicitStage >= 1 && explicitStage <= 6
+        && explicitStage !== previous.stage;
+    if (changedManualStage) {
+        schedule = anchorSlowBurnStage(explicitStage);
+    } else if (locked !== schedule.locked || required !== schedule.required || override !== schedule.override) {
+        // Unlocking earns at most the next stage, never all the turns spent locked.
+        schedule = anchorSlowBurnStage(previous.stage, Math.min(previous.turns, required));
+    }
+    return valueOf(schedule);
+}
+
+function slowBurnStageInfo() {
+    const scheduled = scheduledSlowBurnState();
+    return scheduled ? { stage: scheduled.stage, source: scheduled.source } : reportedSlowBurnStageInfo();
+}
+
+// END slow-burn-auto.js
 
 function settleReport(message, state, fresh) {
     const meta = getChatMeta(false);

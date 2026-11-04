@@ -21,6 +21,7 @@ for (const kind of ['sfw', 'nsfw']) {
         html = html.replace(read('scene-source-settings.html').replaceAll('PREFIX', kind === 'sfw' ? 'tsf' : 'tns').replaceAll('MODE', kind.toUpperCase()), '');
         css = css.replace(read('scene-source.css'), '');
         if (kind === 'nsfw') {
+            html = html.replaceAll('단계당 ', '단계당 최소 ').replace('켜는 순간부터 새 AI 답변을 세며, 설정한 횟수를 채우면 다음 단계로 자동 변경돼요. 잠근 단계는 유지하고, 스와이프·재생성·이어쓰기는 추가 턴으로 세지 않아요.', '켜는 순간부터 새 AI 답변만 세며, 같은 행동을 복사하는 기능은 아니에요. 최소 답변 수 전에는 장면 종료·마무리·애프터로 넘어가지 못해요.');
             html = html.replace(read('custom-injection.html'), '').replace(read('scene-collection.html'), '');
             css = css.replace(read('custom-injection.css'), '').replace(read('scene-collection.css'), '');
         } else {

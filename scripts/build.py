@@ -10,6 +10,7 @@ from scene_collection import adapt_scene_collection
 from sfw_collection import adapt_sfw_collection
 from state_height import adapt_state_height, adapt_state_html
 from card_usage import adapt_card_usage, adapt_card_html
+from auto_stage import adapt_auto_stage, adapt_auto_html
 from source_rules import adapt_source_rules, adapt_source_api
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -170,6 +171,8 @@ return { activateRuntime: () => { runtimeActive = true; }, onActivate, onEnable,
                 'Stay within the current stage while introducing fresh, character-consistent dialogue, interactions, reactions, and changes in atmosphere. Preserve established facts; do not replay the same beat in different words or force an unrelated event. The existing stage cap and completion rules still apply.',
             );
         }""", 1)
+    if kind == 'nsfw':
+        source = adapt_auto_stage(source, (ROOT / 'slow-burn-auto.js').read_text())
     helpers, exports = feature_api(kind)
     api = api.replace('return {\n    allowSharedHints:', 'return {' + exports + '\n    allowSharedHints:', 1) if kind == 'nsfw' else api.replace('return { handoffReport:', 'return {' + exports + ' handoffReport:', 1)
     source += helpers
@@ -206,6 +209,8 @@ function diagnosticRuntimeState() {
     (dest / 'index.js').write_text(header + source + footer)
     for filename in ('settings.html', 'style.css', 'scene-detector.js'):
         data = (ROOT / 'vendor' / kind / filename).read_text()
+        if kind == 'nsfw' and filename == 'settings.html':
+            data = adapt_auto_html(data)
         if kind == 'nsfw' and filename == 'settings.html':
             marker = '        <label class="tns-field" for="tns-arm-mode">'
             assert data.count(marker) == 1

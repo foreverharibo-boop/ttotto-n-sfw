@@ -17,7 +17,7 @@ for (const kind of ['sfw', 'nsfw']) test(`${kind}: unknown slow-burn stage rende
     const progress = { stage: null, source: 'unknown', sessionTurns: 1, requiredTurns: 3, turns: 0, locked: false,
         target: { target: '', requiredTurns: 3, completedTurns: 0, active: false } };
     const stages = { 5: { ko: '확인된 단계' } };
-    const sandbox = { element, document: {}, slowBurnProgress: () => progress,
+    const sandbox = { element, document: {}, getChatMeta: () => ({}), slowBurnProgress: () => progress,
         effectiveState: () => ({ state: null }), sceneTypeDef: () => ({ ko: '일반', stages }), SLOW_BURN_STAGES: stages };
     vm.runInNewContext(renderer + '\nthis.render = renderSlowBurnPanel;', sandbox);
     const prefix = kind === 'sfw' ? 'tsf' : 'tns';

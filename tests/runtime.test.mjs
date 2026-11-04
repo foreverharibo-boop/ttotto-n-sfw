@@ -13,6 +13,47 @@ const sfw = { location: 'Room || 방', time: 'Morning || 아침', environment: '
 const nsfw = { location: 'Room || 방', characters: { A: { clothing: 'Coat || 코트', position: 'Chair || 의자', contact: 'Hand || 손' } }, acts: ['Talk || 대화'], dialogue_beats: ['Question || 질문'], heat: 8, stage: 4, next: ['Listen || 듣기'] };
 const tags = (heat = 8) => `<scene_state>${JSON.stringify({ ...nsfw, heat })}</scene_state><sfw_scene>${JSON.stringify(sfw)}</sfw_scene>`;
 
+for (const [intensity, required] of [['gentle', 1], ['slow', 2], ['verySlow', 3]]) test(`NSFW scheduled progression: ${intensity}`, async () => {
+    const r = setup(); await r.runtime.start({ withUi: false });
+    try {
+        const config = r.runtime.settings().engines.nsfw;
+        Object.assign(config, { slowBurnEnabled: true, slowBurnIntensity: intensity });
+        const add = n => {
+            r.context.chat.push({ is_user: true, send_date: `stage-auto-${n}`, mes: `Turn ${n}` },
+                { mes: `Reply ${n}.` + tags(8).replace('"stage":4', '"stage":5') });
+            r.source.emit('MESSAGE_RECEIVED', r.context.chat.length - 1);
+        };
+        add(0); await r.runtime.intercept([], 0, null, 'normal');
+        for (let i = 1; i <= required; i++) {
+            add(i);
+            assert.equal(r.runtime.diagnostics().nsfw.current.displayedStage, i === required ? 6 : 5);
+        }
+        await r.runtime.intercept([], 0, null, 'normal');
+        assert.match(r.prompts[PROMPT_KEY], /CURRENT STAGE 6\/6/);
+        assert.equal(r.runtime.diagnostics().nsfw.current.currentStage, 5, 'factual report is not overwritten');
+        assert.equal(r.runtime.diagnostics().nsfw.current.slowBurnStageTurns, 0);
+        const latest = r.context.chat.at(-1);
+        latest.swipe_id = 1; latest.mes = 'Replaced.' + tags(8).replace('"stage":4', '"stage":5');
+        r.source.emit('MESSAGE_RECEIVED', r.context.chat.length - 1);
+        await r.runtime.intercept([], 0, null, 'normal');
+        assert.equal(r.runtime.diagnostics().nsfw.current.slowBurnStageTurns, 0);
+        assert.equal(r.runtime.diagnostics().nsfw.current.displayedStage, 6);
+        r.context.chatMetadata = structuredClone(r.context.chatMetadata);
+        r.source.emit('CHAT_CHANGED');
+        assert.equal(r.runtime.diagnostics().nsfw.current.displayedStage, 6);
+        const meta = r.runtime.features.nsfw.getChatMeta();
+        meta.slowBurnStageOverride = 5; meta.slowBurnLocked = true;
+        await r.runtime.intercept([], 0, null, 'normal');
+        for (let i = 0; i < 4; i++) add(required + i + 1);
+        assert.equal(r.runtime.diagnostics().nsfw.current.displayedStage, 5);
+        assert.match(r.runtime.features.nsfw.buildInjection(), /STAGE-5 LOCK — NARRATIVE VARIETY/);
+        meta.slowBurnLocked = false; meta.slowBurnStageOverride = null;
+        assert.equal(r.runtime.diagnostics().nsfw.current.displayedStage, 6);
+        assert.equal(r.runtime.diagnostics().nsfw.current.slowBurnStageTurns, 0);
+        assert.equal(r.runtime.features.sfw.getChatMeta().slowBurnAutoStage, undefined);
+    } finally { r.runtime.stop(); }
+});
+
 test('NSFW stage-five variety guidance follows lock changes without leaking into SFW', async () => {
     const r = setup(); await r.runtime.start({ withUi: false });
     try {
@@ -361,7 +402,7 @@ for (const scenario of ['ready', 'manual-ready', 'locked', 'session-short', 'sta
                     { mes: `Reply ${n}.` + tags(8).replace('"stage":4', `"stage":${stage}`) });
                 r.source.emit('MESSAGE_RECEIVED', r.context.chat.length - 1);
             };
-            add(0);
+            add(0, ['earlier-stage', 'stage-short'].includes(scenario) ? 5 : 6);
             const config = r.runtime.settings().engines.nsfw;
             Object.assign(config, { slowBurnEnabled: true, slowBurnIntensity: 'gentle', nextBeatHints: true });
             await r.runtime.intercept([], 0, null, 'normal');
@@ -482,7 +523,8 @@ test('NSFW main and existing repair share the observed-stage rule without extra 
             assert.ok(repairPrompt.includes(line), line);
         }
         assert.match(repairPrompt, /do not add a rationale field/);
-        assert.equal(r.runtime.diagnostics().nsfw.current.stageApplied, 5);
+        assert.equal(r.runtime.diagnostics().nsfw.current.stageApplied, 6, 'repair updates facts, not the pacing controller');
+        assert.equal(r.runtime.diagnostics().nsfw.current.currentStage, 5);
         assert.equal(message.mes, 'PRIVATE_SCENE_BODY');
         r.runtime.poll(); r.runtime.poll();
         await new Promise(resolve => setTimeout(resolve, 1000));
@@ -534,7 +576,7 @@ test('NSFW diagnostics distinguish report, manual selection, progression cap and
         meta.slowBurnLocked = false; meta.slowBurnStageOverride = null;
         await r.runtime.intercept([], 1000, null, 'normal');
         diag = r.runtime.diagnostics().nsfw.current;
-        assert.equal(diag.stageApplied, 4); assert.equal(diag.slowBurnLimitReason, 'minimum_turns');
+        assert.equal(diag.stageApplied, 5); assert.equal(diag.slowBurnLimitReason, 'minimum_turns');
         config.slowBurnEnabled = false;
         diag = r.runtime.diagnostics().nsfw.current;
         assert.equal(diag.slowBurnPolicyActive, false); assert.equal(diag.stageCapPresent, false);
@@ -972,7 +1014,9 @@ for (const kind of ['sfw', 'nsfw']) test(`${kind}: invalidated stage never becom
         await r.runtime.intercept([], 1000, null, 'normal');
         assert.match(r.prompts[PROMPT_KEY], /CURRENT STAGE 5\/6/);
         assert.doesNotMatch(r.prompts[PROMPT_KEY], /CURRENT STAGE UNCONFIRMED/);
-        assert.equal(r.runtime.diagnostics()[kind].current.stageSource, 'reported');
+        assert.equal(r.runtime.diagnostics()[kind].current.stageSource, kind === 'nsfw' ? 'scheduled' : 'reported');
+        // Start a new session before testing a consistent new beginning.
+        if (kind === 'nsfw') { meta.slowBurnSessionActive = false; meta.slowBurnAutoStage = null; }
         // A consistent new beginning remains stage 1; heat alone must not force 5.
         r.context.chat.push({ mes: 'A new beginning.' + stageFive.replaceAll('"stage":5', '"stage":1').replace('"heat":8', '"heat":5') });
         r.source.emit('MESSAGE_RECEIVED', 2);
@@ -1024,9 +1068,9 @@ for (const [heat, stage] of [[7, 1], [8, 1], [10, 2]]) test(`NSFW heat ${heat}/s
         r.context.chat.push({ mes: 'Continuation.' + tags(8).replace('"stage":4', '"stage":5') });
         r.source.emit('MESSAGE_RECEIVED', 1);
         await r.runtime.intercept([], 1000, null, 'normal');
-        assert.match(r.prompts[PROMPT_KEY], /CURRENT STAGE 5\/6/);
+        assert.match(r.prompts[PROMPT_KEY], /CURRENT STAGE 4\/6/);
         assert.doesNotMatch(r.prompts[PROMPT_KEY], /CURRENT STAGE UNCONFIRMED/);
-        assert.equal(r.runtime.diagnostics().nsfw.current.stageSource, 'reported');
+        assert.equal(r.runtime.diagnostics().nsfw.current.stageSource, 'scheduled');
         assert.deepEqual(message.extra.ttottoUnifiedScene, saved);
         assert.equal(requests, 0);
     } finally { r.runtime.stop(); }
@@ -1057,11 +1101,12 @@ test('NSFW conflict guard preserves consistent stages and does not apply sexual 
         r.runtime.settings().engines.nsfw.slowBurnEnabled = true;
         r.runtime.settings().engines.nsfw.diagnosticsEnabled = true;
         for (const [heat, stage] of [[8, 4], [8, 5], [10, 6], [5, 1], [6, 2], [8, 3]]) {
+            Object.assign(r.runtime.features.nsfw.getChatMeta(), { slowBurnSessionActive: false, slowBurnAutoStage: null });
             r.context.chat.push({ mes: 'Scene.' + tags(heat).replace('"stage":4', `"stage":${stage}`) });
             r.source.emit('MESSAGE_RECEIVED', r.context.chat.length - 1);
             await r.runtime.intercept([], 1000, null, 'normal');
             assert.match(r.prompts[PROMPT_KEY], new RegExp(`CURRENT STAGE ${stage}/6`));
-            assert.equal(r.runtime.diagnostics().nsfw.current.stageSource, 'reported');
+            assert.equal(r.runtime.diagnostics().nsfw.current.stageSource, 'scheduled');
         }
         // High narrative intensity can coexist with a new SFW scene at stage 1.
         r.runtime.settings().engines.sfw.slowBurnEnabled = true;
