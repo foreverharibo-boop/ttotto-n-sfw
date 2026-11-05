@@ -244,3 +244,20 @@ for(const kind of ['sfw','nsfw'])test(kind+': built-in prompts have no Korean la
   r.runtime.features[kind].getSettings().sceneCollection={language};await r.runtime.intercept([],1000,null,'normal');assert.doesNotMatch(r.prompt(),/[가-힣]/);
  }}finally{r.runtime.stop();}
 });
+
+for (const kind of ['sfw','nsfw']) test(`${kind} collection initialization follows independent mode settings`, async () => {
+    const r = setup({ sfw: kind === 'sfw', nsfw: kind === 'nsfw', mode: 'manual' });
+    await r.runtime.start({ withUi: false });
+    try {
+        for (const mode of ['off','none','partial','all']) {
+            r.runtime.features[kind].getSettings().sceneCollection = { enabled: mode !== 'off', fields: Object.fromEntries(['location','time','environment','objects','appearance','position','holding','condition','contact'].map(key => [key, mode === 'all' || (mode === 'partial' && key === 'position')])) };
+            r.runtime.features[kind==='sfw'?'nsfw':'sfw'].getSettings().sceneCollection = { enabled: mode === 'off' };
+            await r.runtime.intercept([],0,null,'normal');
+            const text=r.prompt();
+            assert.equal(text.includes('For scene details, record only the selected fields'), mode === 'partial' || mode === 'all', mode);
+            assert.match(text,/need not be the final part/);
+            assert.doesNotMatch(text,/No scene state has|No current state has|End your response with exactly/);
+            assert.ok(readCompactReport(text));
+        }
+    } finally { r.runtime.stop(); }
+});
