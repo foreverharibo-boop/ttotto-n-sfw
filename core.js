@@ -152,12 +152,12 @@ export function createSceneCore(host, features) {
                 const feature = features[kind];
                 const state = feature.snapshotMatchesMessage(message) ? feature.snapshotForMessage(message)?.state : null;
                 feature.settleReport(message, state, Boolean(parsed[kind]));
-                if (!state && feature.snapshotForMessage(message)?.state) feature.diagnosticRecord('cache_invalidated', {
+                if (!state && feature.snapshotForMessage(message)?.state) feature.diagnosticRecord('cache_invalidated', () => ({
                     reason: 'body_signature_mismatch', message: host.raw().chat.indexOf(message), swipe: target.swipe, ...feature.diagnosticCache(message),
-                });
-                if (state && (changed || parsed[kind])) feature.diagnosticRecord('collection_settled', {
+                }));
+                if (state && (changed || parsed[kind])) feature.diagnosticRecord('collection_settled', () => ({
                     message: host.raw().chat.indexOf(message), swipe: target.swipe, ...feature.diagnosticCache(message),
-                });
+                }));
                 feature.diagnosticTrackBody(message, host.raw().chat.indexOf(message), 'after_collection');
             }
             lastObserved = { ...target, text: String(message.mes ?? '') };

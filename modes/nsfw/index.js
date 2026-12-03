@@ -737,6 +737,7 @@ function diagnosticScope() {
 }
 function diagnosticRecord(stage, data = {}, chat = diagnosticScope()) {
     if (!diagnosticsEnabled()) return;
+    if (typeof data === 'function') data = data();
     // Only call with structural values computed below, never API/user text.
     const values = {};
     for (const [key, value] of Object.entries(data)) {
@@ -827,9 +828,12 @@ function diagnosticReport() {
         bodyWriteNote: DIAGNOSTIC_NOTE, current: diagnosticState(), events: diagnosticRows }, null, 2);
 }
 function renderDiagnostics() {
+    if (!modeUiVisible() || element('tns-panel-settings')?.hidden
+        || !element('tns-panel-diagnostics')?.closest('details')?.open) return;
     try {
         const box = document.getElementById('tns-diagnostic-log');
-        if (box) box.value = diagnosticReport();
+        if (box) box.value = diagnosticsEnabled() ? diagnosticReport()
+            : diagnosticRows.length ? JSON.stringify({ recording: false, events: diagnosticRows }, null, 2) : '';
         const status = document.getElementById('tns-diagnostic-status');
         if (status) status.textContent = `${diagnosticsEnabled() ? '기록 중' : '기록 꺼짐'} · ${diagnosticRows.length}/${DIAGNOSTIC_LIMIT}건 · 새로고침하면 지워져요`;
     } catch { /* A missing/stale diagnostics panel must not affect generation. */ }
@@ -1491,7 +1495,7 @@ function maybeStealthRelease() {
         .filter((message) => message && !message.is_system).at(-1);
     const routineTransition = Boolean(latest && nsfwScoreDetail(stripStateTag(latest.mes)).routineOnly);
     if (settings.armMode === 'auto' && heat == null && !routineTransition) {
-        diagnosticRecord('release_skipped', { reason: 'missing_current_heat', ...diagnosticState() });
+        diagnosticRecord('release_skipped', () => ({ reason: 'missing_current_heat', ...diagnosticState() }));
         return false;
     }
     const prematureSlowBurnEnd = settings.slowBurnEnabled
@@ -1514,7 +1518,7 @@ function maybeStealthRelease() {
     meta.stealthCooldownFrom = chat.length;
     meta.stealthCooldownReason = 'scene-ended';
     saveChatMeta();
-    diagnosticRecord('release_decision', { reason: 'current_scene_ended', routineTransition, reportedHeatPresent: heat != null, ...(heat != null ? { reportedHeat: heat } : {}), ...diagnosticState() });
+    diagnosticRecord('release_decision', () => ({ reason: 'current_scene_ended', routineTransition, reportedHeatPresent: heat != null, ...(heat != null ? { reportedHeat: heat } : {}), ...diagnosticState() }));
     toastr.info('현재 성적 행동이 끝난 것을 감지해 또또SFW로 인계해요.', '🔞또또NSFW');
     if (uiReady) updateUi();
     return true;
@@ -2346,8 +2350,8 @@ function buildTargetFinalEnforcementLines() {
 }
 
 function buildSlowBurnLines(settings) {
-    diagnosticRecord('slow_burn_policy_composed', { ...diagnosticStage(effectiveState().state, 'current'), ...diagnosticSlowBurn() });
-    if (slowBurnTargetProgress().active) return buildTargetSlowBurnLines();
+    diagnosticRecord('slow_burn_policy_composed', () => ({ ...diagnosticStage(effectiveState().state, 'current'), ...diagnosticSlowBurn() }));
+    if (slowBurnTargetProgress().active) { scheduledSlowBurnState(settings); return buildTargetSlowBurnLines(); }
     const progress = slowBurnProgress(settings);
     if (progress.stage === null) return [
         '[SLOW-BURN — CURRENT STAGE UNCONFIRMED]',
@@ -2581,7 +2585,7 @@ function prepareSceneInjection({ generationType, consumeBridge = true } = {}) {
 
 function onGenerationStarted(type, _options, dryRun) {
     if (dryRun) return;
-    diagnosticRecord('generation_started', { reason: normalizeGenerationType(type), ...diagnosticState() });
+    diagnosticRecord('generation_started', () => ({ reason: normalizeGenerationType(type), ...diagnosticState() }));
     if (ALLOWED_GENERATION_TYPES.has(normalizeGenerationType(type))) reconcileReportedRelease();
     beginSceneGeneration(type, true);
     const generationType = normalizeGenerationType(type);
@@ -2843,7 +2847,7 @@ async function runRefine({ manual = false } = {}) {
         applyReportedHeat(state, target);
         if (settings.armMode !== 'manual') maybeStealthRelease();
         saveChatMeta(__diagOperation);
-        diagnosticRecord('refine_saved', { message: getContext().chat.indexOf(target), swipe: targetSwipe, ...diagnosticCache(target), ...diagnosticState() });
+        diagnosticRecord('refine_saved', () => ({ message: getContext().chat.indexOf(target), swipe: targetSwipe, ...diagnosticCache(target), ...diagnosticState() }));
         if (manual) toastr.success('보조 AI가 장면 상태를 다시 잡았어요.', '🔞또또NSFW');
         { unifiedHost?.diagnosticPoint?.(__diagOperation, 'return', { branch: 14, reason: 'saved', accepted: true }); return true; }
     } catch (error) {
@@ -2872,7 +2876,7 @@ async function runRefine({ manual = false } = {}) {
 
 function scheduleAutoRefine() {
     if (unifiedHost) { if (!unifiedHost.canRefine('nsfw')) return; }
-    if (!getSettings().autoRefine || !autoRefineNeeded()) { diagnosticRecord('refine_skipped', { reason: !getSettings().autoRefine ? 'auto_refine_off' : 'not_needed', ...diagnosticState() }); return; }
+    if (!getSettings().autoRefine || !autoRefineNeeded()) { diagnosticRecord('refine_skipped', () => ({ reason: !getSettings().autoRefine ? 'auto_refine_off' : 'not_needed', ...diagnosticState() })); return; }
     if (generationEvents.some((type) => ALLOWED_GENERATION_TYPES.has(type))) return;
     const target = captureRefineTarget();
     if (!target || sameRefineTarget(target, lastAutoRefineTarget)) { diagnosticRecord('refine_skipped', { reason: 'same_target_or_absent' }); return; }
@@ -3533,11 +3537,39 @@ function refreshPromptSize(prompt) {
     });
 }
 
+function modeUiVisible() {
+    if (!uiReady || typeof document === 'undefined') return false;
+    const overlay = document.getElementById('ttu-overlay');
+    const panel = document.getElementById('ttotto-nsfw-settings');
+    return Boolean(uiReady && overlay && !overlay.hidden && panel && !panel.hidden);
+}
+
 function updateUi() {
-    unifiedHost?.uiChanged();
+    unifiedHost.uiChanged({ kind: 'nsfw', scope: 'full' });
+}
+
+function updateSlowBurnUi() {
+    unifiedHost.uiChanged({ kind: 'nsfw', scope: 'stage' });
+}
+
+function updatePromptPreview() {
+    if (!modeUiVisible() || element('tns-panel-state')?.hidden) return;
+    const preview = element('tns-prompt-preview');
+    if (!preview || preview.hidden) return;
+    const prompt = unifiedHost.preview('nsfw');
+    element('tns-prompt-text').textContent = prompt || '(지금은 주입할 내용이 없어요)';
+    refreshPromptSize(prompt);
+}
+
+function renderUi({ stageOnly = false } = {}) {
     syncDiagnosticFetch();
-    if (!uiReady) return;
+    if (!modeUiVisible()) return;
     try {
+        if (stageOnly) {
+            if (!element('tns-panel-state')?.hidden) renderSlowBurnPanel(getSettings());
+            updatePromptPreview();
+            return;
+        }
         renderCustomInjectionUi();
         renderSceneCollectionUi();
         const settings = getSettings();
@@ -3616,15 +3648,9 @@ function updateUi() {
             ? '누락·변경 상태 복구' : '상태 다시 분석';
         element('tns-refine').title = '선택한 보정 연결로 최신 답변을 분석합니다. 추가 AI 호출 비용이 발생합니다.';
         element('tns-force-arm-label').textContent = isFullyArmed() ? '개입 해제' : '지금 개입';
-        renderStatePanel();
-        autoSizeSceneFields();
+        if (!element('tns-panel-state')?.hidden) renderStatePanel();
 
-        const preview = element('tns-prompt-preview');
-        if (!preview.hidden) {
-            const prompt = unifiedHost ? unifiedHost.preview('nsfw') : armed ? buildInjection() : '';
-            element('tns-prompt-text').textContent = prompt || '(지금은 주입할 내용이 없어요)';
-            refreshPromptSize(prompt);
-        }
+        updatePromptPreview();
     } catch (error) {
         console.error(`${LOG_PREFIX} UI 갱신 실패`, error);
     }
@@ -3654,7 +3680,7 @@ function bindUi() {
     bindCustomInjectionUi();
     bindSceneCollectionUi();
     bindSetting('tns-diagnostics-enabled', 'diagnosticsEnabled', Boolean, () => {
-        diagnosticRecord('recording_started', diagnosticState());
+        diagnosticRecord('recording_started', () => diagnosticState());
         renderDiagnostics();
     });
     element('tns-diagnostic-copy').addEventListener('click', () => { void copyDiagnostics(); });
@@ -3849,7 +3875,7 @@ function bindUi() {
         meta.slowBurnStageOverride = Math.max(1, Math.min(6, current + offset));
         anchorSlowBurnStage(meta.slowBurnStageOverride);
         saveChatMeta();
-        updateUi();
+        updateSlowBurnUi();
     };
     element('tns-slow-burn-prev').addEventListener('click', () => setSlowBurnStage(-1));
     element('tns-slow-burn-next').addEventListener('click', () => setSlowBurnStage(1));
@@ -3867,7 +3893,7 @@ function bindUi() {
         }
         anchorSlowBurnStage(before.stage, Math.min(before.turns, before.requiredTurns));
         saveChatMeta();
-        updateUi();
+        updateSlowBurnUi();
     });
     element('tns-slow-burn-auto').addEventListener('click', () => {
         const meta = getChatMeta();
@@ -4352,7 +4378,7 @@ function settleReport(message, state, fresh) {
         }
     }
     const valid = snapshotMatchesMessage(message);
-    diagnosticRecord('collection_result', { message: getContext().chat.indexOf(message), swipe: currentSwipeIndex(message), found: valid, wrote: fresh, ...diagnosticCache(message) });
+    diagnosticRecord('collection_result', () => ({ message: getContext().chat.indexOf(message), swipe: currentSwipeIndex(message), found: valid, wrote: fresh, ...diagnosticCache(message) }));
     if (!valid || stateCompletenessIssues(state, getSettings()).length) scheduleAutoRefine();
 }
 function resetFeatureSession() {
@@ -4398,7 +4424,7 @@ function summary() {
     const message = assistantMessages().at(-1);
     const snapshot = snapshotForMessage(message);
     return { valid: snapshotMatchesMessage(message, snapshot), state: snapshot?.state ?? null,
-        armed: isFullyArmed(), supervising: isSupervising(), diagnostics: diagnosticState() };
+        armed: isFullyArmed(), supervising: isSupervising() };
 }
 return { diagnosticRuntimeState,
     isSupervising, settleReport, resetFeatureSession, pauseRefineForGeneration, leaveMode, buildInjection, currentState: effectiveState,
@@ -4431,7 +4457,7 @@ parseReport: message => {
         return beats.filter(beat => !isActIgnored(beat, ignored) && !bans.some(ban => actMatchesPlainBan(beat, ban)) && !recent.some(act => actsAreSimilar(beat, act)));
     }, activateRuntime: () => { runtimeActive = true; }, onActivate, onEnable, onDisable, onClean, initialize, initializeUi, registerEvents,
     observeLatestMessage, handleIncomingMessage, prepareSceneInjection, getSettings, getChatMeta,
-    summary, diagnosticReport, clearDiagnostics, updateUi, setTab,
+    summary, renderUi, renderDiagnostics, diagnosticReport, clearDiagnostics, updateUi, setTab,
     syncStateTagDisplayGuard, stopStateTagDisplayGuard, runRefine, persistChat,
     parseStateFromText, snapshotMatchesMessage, snapshotForMessage, messageStateSignature,
     finishReceivedGeneration, beginSceneGeneration, finishSceneGeneration, syncDiagnosticFetch };

@@ -63,11 +63,11 @@ test('deployed character renderer preserves selected inputs and hides disabled o
  settings.sceneCollection={enabled:false};ctx.render();assert.deepEqual(inputs(),[]);assert.equal(element('tns-state-location').hidden,true);
 });
 
-test('production updateUi refreshes collection checkboxes on open and after each change',()=>{
+test('production renderUi refreshes collection checkboxes when the selected mode is open',()=>{
  const path=['../modes/nsfw/index.js','../index.js'].map(p=>new URL(p,import.meta.url)).find(p=>fs.existsSync(p));
- const source=fs.readFileSync(path,'utf8');const start=source.indexOf('function updateUi() {');
+ const source=fs.readFileSync(path,'utf8');const start=source.indexOf('function renderUi({ stageOnly = false } = {}) {');
  const end=source.indexOf('        const settings = getSettings();',start);
  const head=source.slice(start,end);let calls=0;
- vm.runInNewContext(head+'} catch(e){throw e;} }; updateUi();',{unifiedHost:{uiChanged(){}},uiReady:true,syncDiagnosticFetch(){},renderCustomInjectionUi(){},renderSceneCollectionUi(){calls++;}});
+ vm.runInNewContext(head+'} catch(e){throw e;} }; renderUi();',{modeUiVisible:()=>true,unifiedHost:{uiChanged(){}},uiReady:true,syncDiagnosticFetch(){},renderCustomInjectionUi(){},renderSceneCollectionUi(){calls++;}});
  assert.equal(calls,1);
 });

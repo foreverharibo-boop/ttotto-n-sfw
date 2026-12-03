@@ -16,7 +16,7 @@ async function start() {
         return;
     }
     if (starting) return starting;
-    runtime ??= createRuntime(() => SillyTavern.getContext(), { onUi: () => ui.refresh(), open: kind => ui.open(kind) });
+    runtime ??= createRuntime(() => SillyTavern.getContext(), { onUi: change => ui.refresh(change), open: kind => ui.open(kind) });
     starting = runtime.start().then(() => { if (enabled) ui.ensureButton(); }).catch(error => {
         runtime.stop();
         console.error('[또또(N)SFW] 초기화 실패', error);

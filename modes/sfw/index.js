@@ -682,6 +682,7 @@ function diagnosticScope() {
 }
 function diagnosticRecord(stage, data = {}, chat = diagnosticScope()) {
     if (!diagnosticsEnabled()) return;
+    if (typeof data === 'function') data = data();
     // Only call with structural values computed below, never API/user text.
     const values = {};
     for (const [key, value] of Object.entries(data)) {
@@ -722,9 +723,12 @@ function diagnosticReport() {
         bodyWriteNote: DIAGNOSTIC_NOTE, current: diagnosticState(), events: diagnosticRows }, null, 2);
 }
 function renderDiagnostics() {
+    if (!modeUiVisible() || element('tsf-panel-settings')?.hidden
+        || !element('tsf-panel-diagnostics')?.closest('details')?.open) return;
     try {
         const box = document.getElementById('tsf-diagnostic-log');
-        if (box) box.value = diagnosticReport();
+        if (box) box.value = diagnosticsEnabled() ? diagnosticReport()
+            : diagnosticRows.length ? JSON.stringify({ recording: false, events: diagnosticRows }, null, 2) : '';
         const status = document.getElementById('tsf-diagnostic-status');
         if (status) status.textContent = `${diagnosticsEnabled() ? '기록 중' : '기록 꺼짐'} · ${diagnosticRows.length}/${DIAGNOSTIC_LIMIT}건 · 새로고침하면 지워져요`;
     } catch { /* A missing/stale diagnostics panel must not affect generation. */ }
@@ -2422,7 +2426,7 @@ function normalizeGenerationType(type) {
 function onGenerationStarted(type, options, dryRun) {
 
     if (dryRun) return;
-    diagnosticRecord('generation_started', { reason: ['normal', 'swipe', 'regenerate', 'continue', 'quiet', 'impersonate'].includes(normalizeGenerationType(type)) ? normalizeGenerationType(type) : 'unknown', ...diagnosticState() });
+    diagnosticRecord('generation_started', () => ({ reason: ['normal', 'swipe', 'regenerate', 'continue', 'quiet', 'impersonate'].includes(normalizeGenerationType(type)) ? normalizeGenerationType(type) : 'unknown', ...diagnosticState() }));
     beginSceneGeneration(type, true);
     const normalized = normalizeGenerationType(type);
     if (ALLOWED_GENERATION_TYPES.has(normalized)) {
@@ -2749,7 +2753,7 @@ function scheduleAutoRefine() {
     const settings = getSettings();
     // 개입 상태에서만 자동 보정 — 꺼진 채팅에서 호출 낭비 금지
     if (!runtimeActive || !settings.autoRefine || !isFullyArmed()) {
-        diagnosticRecord('refine_skipped', { reason: !settings.autoRefine ? 'auto_refine_off' : 'not_armed', ...diagnosticState() });
+        diagnosticRecord('refine_skipped', () => ({ reason: !settings.autoRefine ? 'auto_refine_off' : 'not_armed', ...diagnosticState() }));
         queuedRefineTarget = null;
         return;
     }
@@ -3374,10 +3378,38 @@ function refreshPromptSize(prompt) {
     });
 }
 
+function modeUiVisible() {
+    if (!uiReady || typeof document === 'undefined') return false;
+    const overlay = document.getElementById('ttu-overlay');
+    const panel = document.getElementById('ttotto-sfw-settings');
+    return Boolean(uiReady && overlay && !overlay.hidden && panel && !panel.hidden);
+}
+
 function updateUi() {
-    unifiedHost?.uiChanged();
-    if (!uiReady) return;
+    unifiedHost.uiChanged({ kind: 'sfw', scope: 'full' });
+}
+
+function updateSlowBurnUi() {
+    unifiedHost.uiChanged({ kind: 'sfw', scope: 'stage' });
+}
+
+function updatePromptPreview() {
+    if (!modeUiVisible() || element('tsf-panel-state')?.hidden) return;
+    const preview = element('tsf-prompt-preview');
+    if (!preview || preview.hidden) return;
+    const prompt = unifiedHost.preview('sfw');
+    element('tsf-prompt-text').textContent = prompt || '(지금은 주입할 내용이 없어요)';
+    refreshPromptSize(prompt);
+}
+
+function renderUi({ stageOnly = false } = {}) {
+    if (!modeUiVisible()) return;
     try {
+        if (stageOnly) {
+            if (!element('tsf-panel-state')?.hidden) renderSlowBurnPanel(getSettings());
+            updatePromptPreview();
+            return;
+        }
         renderSceneCollectionUi();
         const settings = getSettings();
         sourceRulesUi?.render();
@@ -3445,15 +3477,9 @@ function updateUi() {
             ? '누락·변경 상태 복구' : '상태 다시 분석';
         element('tsf-refine').title = '선택한 보정 연결로 최신 답변을 분석합니다. 추가 AI 호출 비용이 발생합니다.';
         element('tsf-force-arm-label').textContent = isSupervising() ? '개입 해제' : '지금 개입';
-        renderStatePanel();
-        autoSizeSceneFields();
+        if (!element('tsf-panel-state')?.hidden) renderStatePanel();
 
-        const preview = element('tsf-prompt-preview');
-        if (!preview.hidden) {
-            const prompt = unifiedHost ? unifiedHost.preview('sfw') : armed ? buildInjection() : '';
-            element('tsf-prompt-text').textContent = prompt || '(지금은 주입할 내용이 없어요)';
-            refreshPromptSize(prompt);
-        }
+        updatePromptPreview();
     } catch (error) {
         console.error(`${LOG_PREFIX} UI 갱신 실패`, error);
     }
@@ -3482,7 +3508,7 @@ function bindUi() {
     });
     bindSceneCollectionUi();
     bindSetting('tsf-diagnostics-enabled', 'diagnosticsEnabled', Boolean, () => {
-        diagnosticRecord('recording_started', diagnosticState());
+        diagnosticRecord('recording_started', () => diagnosticState());
         renderDiagnostics();
     });
     element('tsf-diagnostic-copy').addEventListener('click', () => { void copyDiagnostics(); });
@@ -3701,7 +3727,7 @@ function bindUi() {
         const current = slowBurnStageInfo().stage ?? 0;
         meta.slowBurnStageOverride = Math.max(1, Math.min(6, current + offset));
         saveChatMeta();
-        updateUi();
+        updateSlowBurnUi();
     };
     element('tsf-slow-burn-prev').addEventListener('click', () => setSlowBurnStage(-1));
     element('tsf-slow-burn-next').addEventListener('click', () => setSlowBurnStage(1));
@@ -3717,7 +3743,7 @@ function bindUi() {
             meta.slowBurnLocked = true;
         }
         saveChatMeta();
-        updateUi();
+        updateSlowBurnUi();
     });
     element('tsf-slow-burn-auto').addEventListener('click', () => {
         const meta = getChatMeta();
@@ -4163,7 +4189,7 @@ function settleReport(message, state, fresh) {
         }
     }
     const valid = snapshotMatchesMessage(message);
-    diagnosticRecord('collection_result', { message: getContext().chat.indexOf(message), swipe: currentSwipeIndex(message), found: valid, wrote: fresh, ...diagnosticCache(message) });
+    diagnosticRecord('collection_result', () => ({ message: getContext().chat.indexOf(message), swipe: currentSwipeIndex(message), found: valid, wrote: fresh, ...diagnosticCache(message) }));
     if (!valid || stateCompletenessIssues(state, getSettings()).length) scheduleAutoRefine();
 }
 function resetFeatureSession() {
@@ -4216,7 +4242,7 @@ function summary() {
     const message = assistantMessages().at(-1);
     const snapshot = snapshotForMessage(message);
     return { valid: snapshotMatchesMessage(message, snapshot), state: snapshot?.state ?? null,
-        armed: isFullyArmed(), supervising: isSupervising(), diagnostics: diagnosticState() };
+        armed: isFullyArmed(), supervising: isSupervising() };
 }
 return { diagnosticRuntimeState,
     isSupervising, settleReport, resetFeatureSession, pauseRefineForGeneration, leaveMode, buildInjection, currentState: effectiveState,
@@ -4234,7 +4260,7 @@ parseReport: message => {
         return state;
     },reportPrompt: () => stateReportLines(getSettings()).join('\n'), commonPrompt: buildHandoffReport, continuityPrompt: () => buildUnifiedContinuityLines().join('\n'), sanitizeState, handoffReport: buildHandoffReport, activateRuntime: () => { runtimeActive = true; }, onActivate, onEnable, onDisable, onClean, initialize, initializeUi, registerEvents,
     observeLatestMessage, handleIncomingMessage, prepareSceneInjection, getSettings, getChatMeta,
-    summary, diagnosticReport, clearDiagnostics, updateUi, setTab,
+    summary, renderUi, renderDiagnostics, diagnosticReport, clearDiagnostics, updateUi, setTab,
     syncStateTagDisplayGuard, stopStateTagDisplayGuard, runRefine, persistChat,
     parseStateFromText, snapshotMatchesMessage, snapshotForMessage, messageStateSignature,
     finishReceivedGeneration, beginSceneGeneration, finishSceneGeneration, syncDiagnosticFetch };

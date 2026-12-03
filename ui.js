@@ -204,9 +204,10 @@ export function createUi(getRuntime) {
             note.hidden = active;
         }
     }
-    function refresh() {
+    function refresh({ stageOnly = false, kind: changedKind = null } = {}) {
         ensureButton();
         if (!overlay || overlay.hidden) return;
+        if (stageOnly && changedKind && changedKind !== selected) return;
         const runtime = getRuntime(); status.textContent = ownerLabels[runtime.owner()];
         for (const button of overlay.querySelectorAll('[data-ttu-view]')) button.setAttribute('aria-pressed', String(button.dataset.ttuView === selected));
         notificationCheckbox.checked = Boolean(runtime.settings().transitionNotifications);
@@ -226,6 +227,9 @@ export function createUi(getRuntime) {
                 diagnostic.append(el('p', '진단 기록을 켜고 새 답변을 받으면 본문 변경량·문자 종류와 추적 가능한 쓰기 호출의 스크립트 위치를 남겨요. 슬로우번 단계도 보고값·저장값·현재 유효값·표시값을 구분해요. 대화 원문은 내보내지 않으며, 추적 전 변경이나 객체 교체의 원인은 미확인으로 남겨요.', 'ttu-state-note'));
                 const problems = el('details', undefined, 'ttu-problems');
                 problems.append(el('summary', '문제 해결'), diagnostic);
+                problems.addEventListener('toggle', () => {
+                    if (problems.open) runtime.features[kind].renderDiagnostics();
+                });
                 settingsPanel.append(problems);
                 diagnostic.removeAttribute('role'); diagnostic.removeAttribute('aria-labelledby');
                 const oldTab = document.getElementById(`${prefix}-tab-diagnostics`);
@@ -242,9 +246,15 @@ export function createUi(getRuntime) {
                 diagnostic.style.removeProperty('display');
             }
         }
-        refreshSceneVisibility(runtime);
-        refreshSharedState(runtime);
-        autoSizeSceneFields();
+        runtime.features[selected].renderUi({ stageOnly });
+        if (!stageOnly) {
+            refreshSceneVisibility(runtime);
+            const prefix = selected === 'sfw' ? 'tsf' : 'tns';
+            if (!document.getElementById(`${prefix}-panel-state`)?.hidden) {
+                if (selected === 'nsfw') refreshSharedState(runtime);
+                autoSizeSceneFields(document.getElementById(`ttotto-${selected}-settings`));
+            }
+        }
     }
     function open(kind) {
         const owner = getRuntime().owner();

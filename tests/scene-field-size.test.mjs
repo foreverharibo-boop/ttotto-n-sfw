@@ -24,7 +24,9 @@ for(const kind of ['sfw','nsfw']) {
  test(kind+': deployed state-only fields are multiline and wired to resizing without changing edit handlers',()=>{
   const start=source.indexOf('function renderStatePanel() {'),body=source.slice(start,source.indexOf('\n}',start));
   assert.ok(body.includes("document.createElement('textarea')"));assert.ok(!body.includes("input.type = 'text'"));
-  assert.ok(body.includes("addEventListener('change'"));assert.match(source,/renderStatePanel\(\);\s*autoSizeSceneFields\(\);/);
+  assert.ok(body.includes("addEventListener('change'"));assert.match(source,/renderStatePanel\(\);/);
+  const ui=fs.readFileSync(new URL('../ui.js',import.meta.url),'utf8');
+  assert.match(ui,/autoSizeSceneFields\(document.getElementById\(`ttotto-\$\{selected\}-settings`\)\);/);
   const html=fs.readFileSync(new URL(fs.existsSync(file)?`../modes/${kind}/settings.html`:'../settings.html',import.meta.url),'utf8');
   assert.doesNotMatch(html,/<input id="t[ns][sf]-state-[^"]+" type="text"/);
   assert.match(html,/<textarea id="t[ns][sf]-state-location"/);

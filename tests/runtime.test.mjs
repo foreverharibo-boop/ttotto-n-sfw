@@ -210,7 +210,7 @@ for (const kind of ['sfw', 'nsfw']) test(`${kind}: verified old signatures migra
         assert.equal(snapshot.signatureVersion, 2);
     } finally { r.runtime.stop(); }
 });
-function setup({ chat = [], autoRefine = false } = {}) {
+function setup({ chat = [], autoRefine = false, onUi = () => {} } = {}) {
     const source = new EventEmitter(), prompts = {}, toasts = [], writes = [];
     const eventTypes = Object.fromEntries(['GENERATION_STARTED', 'MESSAGE_RECEIVED', 'GENERATION_ENDED', 'GENERATION_STOPPED', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_CHANGED', 'CHAT_CREATED', 'CONNECTION_PROFILE_LOADED'].map(name => [name, name]));
     const context = { characterId: 0, chatId: 'test-chat', chat, chatMetadata: {}, extensionSettings: {
@@ -218,7 +218,7 @@ function setup({ chat = [], autoRefine = false } = {}) {
         'ttotto-nsfw': { enabled: true, settingsSchemaVersion: 3, adultConfirmed: true, armMode: 'auto', autoRefine, slowBurnEnabled: false },
     }, eventSource: source, eventTypes, setExtensionPrompt(key, value) { prompts[key] = value; writes.push({ key, value }); },
     saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveChat() {}, generateRaw: async () => { throw Error('Unexpected AI call'); } };
-    const runtime = createRuntime(() => context, { notify: Object.fromEntries(['info', 'warning', 'error', 'success'].map(level => [level, text => toasts.push([level, text])])) });
+    const runtime = createRuntime(() => context, { onUi, notify: Object.fromEntries(['info', 'warning', 'error', 'success'].map(level => [level, text => toasts.push([level, text])])) });
     return { runtime, context, source, prompts, toasts, writes };
 }
 
@@ -1485,5 +1485,49 @@ for (const kind of ['sfw', 'nsfw']) test(`${kind}: owned report cleanup recounts
         assert.equal(message.swipe_info[0].extra.untouched, true); assert.equal(message.extra.display_text, '기존 번역');
         r.source.emit('CHARACTER_MESSAGE_RENDERED', 0); r.source.emit('GENERATION_ENDED', 'normal');
         await new Promise(resolve => setImmediate(resolve)); assert.equal(counted.length, 1);
+    } finally { r.runtime.stop(); }
+});
+
+
+test('UI notifications coalesce without recursively asking both modes to update', async () => {
+    const changes = [];
+    const r = setup({ onUi: change => changes.push(change) });
+    await r.runtime.start({ withUi: false });
+    try {
+        await Promise.resolve(); changes.length = 0;
+        const original = r.runtime.features.sfw.updateUi;
+        let calls = 0;
+        r.runtime.features.sfw.updateUi = () => { calls++; original(); };
+        r.runtime.features.sfw.updateUi();
+        r.runtime.features.nsfw.updateUi();
+        r.runtime.features.nsfw.updateUi();
+        await Promise.resolve();
+        assert.equal(calls, 1);
+        assert.deepEqual(changes, [{ stageOnly: false, kind: null }]);
+        changes.length = 0;
+        r.runtime.features.nsfw.updateUi();
+        await Promise.resolve();
+        assert.deepEqual(changes, [{ stageOnly: false, kind: 'nsfw' }]);
+    } finally { r.runtime.stop(); }
+});
+
+
+test('collection does no diagnostic cache scans while recording is disabled', async () => {
+    const r = setup(); await r.runtime.start({ withUi: false });
+    try {
+        let scans = 0;
+        for (const feature of Object.values(r.runtime.features)) {
+            const original = feature.diagnosticCache;
+            feature.diagnosticCache = message => { scans++; return original(message); };
+        }
+        const message = { mes: 'Current reply.' + tags() };
+        r.context.chat.push(message); r.source.emit('MESSAGE_RECEIVED', 0);
+        assert.equal(scans, 0);
+        assert.ok(message.extra.ttottoUnifiedScene.modes.nsfw);
+        message.mes = 'Changed body.'; r.source.emit('MESSAGE_EDITED', 0);
+        assert.equal(scans, 0);
+        r.runtime.setDiagnosticsEnabled(true);
+        r.context.chat.push({ mes: 'New reply.' + tags() }); r.source.emit('MESSAGE_RECEIVED', 1);
+        assert.ok(scans > 0);
     } finally { r.runtime.stop(); }
 });

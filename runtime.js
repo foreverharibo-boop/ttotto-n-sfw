@@ -27,6 +27,8 @@ export function migratedContainer(parent, key, oldKeys, changed = () => {}) {
 
 export function createRuntime(getContext, { onUi = () => {}, open = () => {}, notify = globalThis.toastr } = {}) {
     let active = false, pollTimer = null, uiQueued = false;
+    let uiStageOnly = true;
+    const uiKinds = new Set();
     let owner = null, transitionTimer = null;
     const upstream = new Map();
     const metadataViews = new WeakMap(), settingsViews = new WeakMap();
@@ -62,17 +64,19 @@ export function createRuntime(getContext, { onUi = () => {}, open = () => {}, no
         cache.set(parent, proxy);
         return proxy;
     }
-    function uiChanged() {
-        if (!active || uiQueued) return;
+    function uiChanged(change = {}) {
+        if (!active) return;
+        uiStageOnly = uiStageOnly && change.scope === 'stage';
+        if (change.kind) uiKinds.add(change.kind);
+        if (uiQueued) return;
         uiQueued = true;
         queueMicrotask(() => {
             try {
                 if (active) {
                     updateOwner();
-                    for (const feature of Object.values(features)) feature.updateUi();
-                    onUi();
+                    onUi({ stageOnly: uiStageOnly, kind: uiKinds.size === 1 ? [...uiKinds][0] : null });
                 }
-            } finally { uiQueued = false; }
+            } finally { uiQueued = false; uiStageOnly = true; uiKinds.clear(); }
         });
     }
     function publishPrompt(prompt = '') {
@@ -261,6 +265,6 @@ export function createRuntime(getContext, { onUi = () => {}, open = () => {}, no
         diagnosticsEnabled, setDiagnosticsEnabled,
         clearDiagnostics: () => { features.sfw.clearDiagnostics(); features.nsfw.clearDiagnostics(); conflicts.clear(); internal.clear(); },
         intercept, chatReady, owner: ownerNow, get active() { return active; },
-        diagnostics: () => ({ extension: SETTINGS_KEY, version: '0.2.35', owner: ownerNow(), core: core.diagnostics(), conflicts: conflicts.report(),
+        diagnostics: () => ({ extension: SETTINGS_KEY, version: '0.2.36', owner: ownerNow(), core: core.diagnostics(), conflicts: conflicts.report(),
             internal: internal.report(), sfw: JSON.parse(features.sfw.diagnosticReport()), nsfw: JSON.parse(features.nsfw.diagnosticReport()) }) };
 }
