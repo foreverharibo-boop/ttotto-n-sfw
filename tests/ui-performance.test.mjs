@@ -15,16 +15,27 @@ for (const kind of ['sfw', 'nsfw']) {
     function setup() {
         const nodes = new Map();
         const details = { open: false };
+        const makeNode = () => ({ hidden: false, children: [], closest: () => details,
+            append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; },
+            addEventListener(type, handler) { this[type] = handler; } });
         const node = id => {
-            if (!nodes.has(id)) nodes.set(id, { hidden: false, closest: () => details });
+            if (!nodes.has(id)) nodes.set(id, makeNode());
             return nodes.get(id);
         };
         const calls = { scene: 0, stage: 0, preview: 0, report: 0, settings: 0, queued: [] };
-        const settings = { enabled: true, adultConfirmed: true, diagnosticsEnabled: false };
+        const settings = { enabled: true, adultConfirmed: true, diagnosticsEnabled: false,
+            cardLinkEnabled: false, cardLinkSelected: {}, nextBeatHints: true };
+        const context = { characterId: 0, characters: [{ avatar: 'a.png', name: 'A' }],
+            extensionSettings: { cardinject: { perChar: { 'a.png': { categories: [
+                { key: 'traits', name: 'Traits', content: 'A patient character.', enabled: false },
+            ] } } } } };
         const env = {
-            uiReady: true, document: { getElementById: node }, element: node, console, LOG_PREFIX: 'test',
-            unifiedHost: { uiChanged: value => calls.queued.push(value), preview: () => { calls.preview++; return 'preview'; } },
+            uiReady: true, document: { getElementById: node, createElement: makeNode }, element: node,
+            console: { error: (...args) => assert.fail(args.join(' ')) }, LOG_PREFIX: 'test',
+            unifiedHost: { isMode: () => true, uiChanged: value => calls.queued.push(value), preview: () => { calls.preview++; return 'preview'; } },
             syncDiagnosticFetch() {}, getSettings: () => settings, getChatMeta: () => ({ enabled: true }),
+            syncNsfwSuspension() {}, getContext: () => context, saveSettings() {}, clearInjectedPrompt() {},
+            CARD_LINK_STORE_KEY: 'cardinject', CARD_LINK_HINT_RE: /traits/i,
             renderCustomInjectionUi() { calls.settings++; }, renderSceneCollectionUi() {}, sourceRulesUi: null,
             renderSlowBurnPanel() { calls.stage++; }, renderStatePanel() { calls.scene++; }, refreshPromptSize() {},
             isSupervising: () => true, isFullyArmed: () => true, effectiveState: () => ({ state: {} }), refineRunning: false,
@@ -32,9 +43,13 @@ for (const kind of ['sfw', 'nsfw']) {
             diagnosticReport() { calls.report++; return 'report'; }, diagnosticRows: [], diagnosticSequence: 0, DIAGNOSTIC_LIMIT: 100,
         };
         vm.createContext(env);
-        vm.runInContext(['modeUiVisible', 'updateUi', 'updateSlowBurnUi', 'updatePromptPreview', 'renderUi', 'renderDiagnostics', 'diagnosticRecord']
+        vm.runInContext(['modeUiVisible', 'updateUi', 'updateSlowBurnUi', 'updatePromptPreview', 'renderUi', 'renderDiagnostics', 'diagnosticRecord',
+            'renderCardLinkPanel', 'cardLinkOptions', 'activeCharacterEntries', 'bindSetting']
             .map(name => functionSource(source, name)).join('\n'), env);
-        return { env, node, calls, settings, details };
+        env.bindSetting(`${prefix}-card-link`, 'cardLinkEnabled', Boolean);
+        node(`${prefix}-card-link`).type = 'checkbox';
+        node(`${prefix}-card-link-box`).hidden = true;
+        return { env, node, calls, settings, details, context };
     }
     test(`${kind}: hidden dialog or unselected mode performs no rendering or prompt preview`, () => {
         const r = setup(); r.node('ttu-overlay').hidden = true;
@@ -73,6 +88,44 @@ for (const kind of ['sfw', 'nsfw']) {
         assert.equal(r.calls.report, 1);
         r.node(`${prefix}-panel-settings`).hidden = true; r.env.renderDiagnostics();
         assert.equal(r.calls.report, 1);
+    });
+    test(`${kind}: toggling CardInject in settings immediately reveals categories and hides them again`, () => {
+        const r = setup(); r.node(`${prefix}-panel-state`).hidden = true;
+        r.env.renderUi();
+        assert.equal(r.node(`${prefix}-card-link-box`).hidden, true);
+        const toggle = r.node(`${prefix}-card-link`);
+        toggle.checked = true; toggle.change();
+        assert.equal(r.settings.cardLinkEnabled, true);
+        assert.equal(r.calls.queued.at(-1).scope, 'full');
+        r.env.renderUi();
+        assert.equal(r.node(`${prefix}-card-link-box`).hidden, false);
+        assert.equal(r.node(`${prefix}-card-link-list`).children.length, 1);
+        assert.equal(r.node(`${prefix}-card-link-reply`).checked, true);
+        assert.equal(r.node(`${prefix}-card-link-next`).checked, true);
+        const category = r.node(`${prefix}-card-link-list`).children[0].children[1];
+        category.checked = true; category.change(); r.env.renderUi();
+        assert.equal(r.settings.cardLinkSelected['a.png'][0], 'traits');
+        assert.match(r.node(`${prefix}-card-link-note`).textContent, /고른 1개/);
+        toggle.checked = false; toggle.change(); r.env.renderUi();
+        assert.equal(r.node(`${prefix}-card-link-box`).hidden, true);
+        assert.equal(r.calls.scene + r.calls.stage + r.calls.preview, 0);
+    });
+    test(`${kind}: saved CardInject selection and empty-data guidance render on opening settings`, () => {
+        const r = setup(); r.node(`${prefix}-panel-state`).hidden = true;
+        r.settings.cardLinkEnabled = true;
+        r.settings.cardLinkSelected = { 'a.png': ['traits'] };
+        r.env.renderUi();
+        assert.equal(r.node(`${prefix}-card-link`).checked, true);
+        assert.equal(r.node(`${prefix}-card-link-box`).hidden, false);
+        assert.equal(r.node(`${prefix}-card-link-list`).children[0].children[1].checked, true);
+        r.context.extensionSettings.cardinject.perChar = {};
+        r.env.renderUi();
+        assert.equal(r.node(`${prefix}-card-link-list`).children.length, 0);
+        assert.match(r.node(`${prefix}-card-link-note`).textContent, /카테고리가 없어요/);
+        delete r.context.extensionSettings.cardinject;
+        r.env.renderUi();
+        assert.match(r.node(`${prefix}-card-link-note`).textContent, /데이터를 찾지 못했어요/);
+        assert.equal(r.calls.scene + r.calls.stage + r.calls.preview, 0);
     });
 }
 
