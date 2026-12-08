@@ -3078,7 +3078,6 @@ function renderStatePanel() {
     const { state, source } = stateForDisplay();
     const settings = getSettings();
     renderSlowBurnPanel(settings);
-    renderCardLinkPanel(settings);
     const sourceLabel = { 'body-changed': '본문 변경 · 이전 기록 숨김 · 현재 본문 정보만 표시', tag: '응답 태그에서 추적됨', 'ai-refine': '보조 AI 보정 결과', manual: '수동 수정됨', 'nsfw-resume': settings.autoRefine ? '최신 장면 수집 대기' : '최신 장면 수집 대기 · 자동 보정 꺼짐', 'missing-report': '최신 상태 보고 누락 · 상태 다시 분석으로 복구 가능 (추가 AI 호출)', none: '아직 기록 없음' }[source] ?? source;
     const failed = refineFailure?.metadata === getContext().chatMetadata
         && sameRefineTarget(refineFailure.target, latestAssistantTarget());
@@ -3477,6 +3476,7 @@ function renderUi({ stageOnly = false } = {}) {
             ? '누락·변경 상태 복구' : '상태 다시 분석';
         element('tsf-refine').title = '선택한 보정 연결로 최신 답변을 분석합니다. 추가 AI 호출 비용이 발생합니다.';
         element('tsf-force-arm-label').textContent = isSupervising() ? '개입 해제' : '지금 개입';
+        if (!element('tsf-panel-settings')?.hidden) renderCardLinkPanel(settings);
         if (!element('tsf-panel-state')?.hidden) renderStatePanel();
 
         updatePromptPreview();

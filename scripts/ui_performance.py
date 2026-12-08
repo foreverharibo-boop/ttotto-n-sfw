@@ -30,6 +30,9 @@ def adapt_ui_performance(source, kind):
         replace('if (slowBurnTargetProgress().active) return buildTargetSlowBurnLines();',
                 'if (slowBurnTargetProgress().active) { scheduledSlowBurnState(settings); return buildTargetSlowBurnLines(); }')
 
+    # CardInject controls live in Settings, so hiding the scene-state tab must
+    # not prevent their toggle, saved selections or empty-data note from rendering.
+    replace('    renderCardLinkPanel(settings);\n', '')
     start = source.index('function updateUi() {')
     end = source.index('\n}', start) + 2
     render = source[start:end]
@@ -43,6 +46,7 @@ def adapt_ui_performance(source, kind):
             return;
         }}""", 1)
     render = render.replace('        renderStatePanel();\n        autoSizeSceneFields();',
+                            f"        if (!element('{prefix}-panel-settings')?.hidden) renderCardLinkPanel(settings);\n"
                             f"        if (!element('{prefix}-panel-state')?.hidden) renderStatePanel();")
     preview = render.index(f"        const preview = element('{prefix}-prompt-preview');")
     tail = render.index('    } catch', preview)
