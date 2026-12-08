@@ -1,5 +1,6 @@
 @import url('./modes/sfw/style.css');
 @import url('./modes/nsfw/style.css');
+@import url('./settings-tabs.css');
 
 #ttu-overlay[hidden], #ttu-overlay:not([open]), #ttu-overlay #ttu-body [hidden] { display: none !important; }
 /* The modal top layer escapes transformed chat/body containing blocks. */

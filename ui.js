@@ -1,10 +1,13 @@
 import { autoSizeSceneFields } from './scene-field-size.js';
 import { sceneCollectionFields } from './compact-report.js';
+import { createSettingsTabs } from './settings-tabs.js';
 const ownerLabels = { sfw: '일반 장면 추적 중', nsfw: '친밀 장면 추적 중', waiting: '채팅을 열면 장면을 추적해요', off: '사용 중지' };
 
 export function createUi(getRuntime) {
     let overlay, status, notificationCheckbox, diagnosticCheckbox, selected = 'sfw', lastFocus;
     const arrangedPanels = new WeakSet();
+    const categoryPanels = new Map();
+    let commonMenu;
     let sharedStatePanel, sharedFlowPanel, sharedStateKey;
     const el = (tag, text, cls) => {
         const node = document.createElement(tag);
@@ -44,7 +47,7 @@ export function createUi(getRuntime) {
             button.addEventListener('click', () => { selected = key; refresh(); }); nav.append(button);
         }
         const body = el('div', undefined, 'ttu-body'); body.id = 'ttu-body';
-        body.append(buildCommonMenu());
+        commonMenu = buildCommonMenu();
         dialog.append(header, nav, body); overlay.append(dialog); document.body.append(overlay);
         overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
         overlay.addEventListener('cancel', event => { event.preventDefault(); close(); });
@@ -60,7 +63,7 @@ export function createUi(getRuntime) {
     }
     function buildCommonMenu() {
         const menu = el('details', undefined, 'ttu-common-menu');
-        menu.append(el('summary', '공통 메뉴'));
+        menu.append(el('summary', '공통 설정 · 진단 기록'));
         const options = el('div', undefined, 'ttu-options');
         const label = el('label'); const checkbox = el('input'); checkbox.type = 'checkbox';
         notificationCheckbox = checkbox;
@@ -239,6 +242,10 @@ export function createUi(getRuntime) {
                 panel.addEventListener('click', event => {
                     if (event.target.closest(`[data-${prefix}-tab]`)) refresh();
                 });
+                const categories = createSettingsTabs(settingsPanel, prefix, () => refresh());
+                categoryPanels.set(kind, categories);
+                const engineHeader = panel.querySelector(`.${prefix}-drawer-header`);
+                if (engineHeader) categories.pages.get('basic').prepend(engineHeader);
                 arrangedPanels.add(panel);
             }
             if (diagnostic) {
@@ -246,6 +253,8 @@ export function createUi(getRuntime) {
                 diagnostic.style.removeProperty('display');
             }
         }
+        const basic = categoryPanels.get(selected)?.pages.get('basic');
+        if (basic && commonMenu?.parentElement !== basic) basic.append(commonMenu);
         runtime.features[selected].renderUi({ stageOnly });
         if (!stageOnly) {
             refreshSceneVisibility(runtime);

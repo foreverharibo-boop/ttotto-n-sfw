@@ -3298,27 +3298,7 @@ function renderStatePanel() {
         customList.append(chip);
     }
 
-    // 전역 하드 리밋 목록
-    const globalList = element('tsf-global-ban-list');
-    globalList.replaceChildren();
-    for (const ban of settings.globalBans ?? []) {
-        const chip = document.createElement('span');
-        chip.className = 'tsf-act-chip tsf-custom-chip';
-        const text = document.createElement('span');
-        text.textContent = ban;
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.title = '하드 리밋 해제';
-        remove.textContent = '×';
-        remove.addEventListener('click', () => {
-            const current = getSettings();
-            current.globalBans = (current.globalBans ?? []).filter((item) => item !== ban);
-            saveSettings();
-            updateUi();
-        });
-        chip.append(text, remove);
-        globalList.append(chip);
-    }
+
 
 }
 
@@ -3476,7 +3456,7 @@ function renderUi({ stageOnly = false } = {}) {
             ? '누락·변경 상태 복구' : '상태 다시 분석';
         element('tsf-refine').title = '선택한 보정 연결로 최신 답변을 분석합니다. 추가 AI 호출 비용이 발생합니다.';
         element('tsf-force-arm-label').textContent = isSupervising() ? '개입 해제' : '지금 개입';
-        if (!element('tsf-panel-settings')?.hidden) renderCardLinkPanel(settings);
+        if (!element('tsf-panel-settings')?.hidden) { renderCardLinkPanel(settings); renderGlobalBanList(settings); }
         if (!element('tsf-panel-state')?.hidden) renderStatePanel();
 
         updatePromptPreview();
@@ -4230,6 +4210,30 @@ function sourceReadSettings() {
 }
 function sourceRulesEnabled() {
     return normalizeSourceRules(sourceReadSettings()).some(rule => rule.enabled);
+}
+
+function renderGlobalBanList(settings) {
+    // 전역 하드 리밋 목록
+    const globalList = element('tsf-global-ban-list');
+    globalList.replaceChildren();
+    for (const ban of settings.globalBans ?? []) {
+        const chip = document.createElement('span');
+        chip.className = 'tsf-act-chip tsf-custom-chip';
+        const text = document.createElement('span');
+        text.textContent = ban;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.title = '하드 리밋 해제';
+        remove.textContent = '×';
+        remove.addEventListener('click', () => {
+            const current = getSettings();
+            current.globalBans = (current.globalBans ?? []).filter((item) => item !== ban);
+            saveSettings();
+            updateUi();
+        });
+        chip.append(text, remove);
+        globalList.append(chip);
+    }
 }
 
 function diagnosticSaveResult(task, result) {

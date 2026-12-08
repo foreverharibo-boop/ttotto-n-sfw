@@ -3433,27 +3433,7 @@ function renderStatePanel() {
         customList.append(chip);
     }
 
-    // 전역 하드 리밋 목록
-    const globalList = element('tns-global-ban-list');
-    globalList.replaceChildren();
-    for (const ban of settings.globalBans ?? []) {
-        const chip = document.createElement('span');
-        chip.className = 'tns-act-chip tns-custom-chip';
-        const text = document.createElement('span');
-        text.textContent = ban;
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.title = '하드 리밋 해제';
-        remove.textContent = '×';
-        remove.addEventListener('click', () => {
-            const current = getSettings();
-            current.globalBans = (current.globalBans ?? []).filter((item) => item !== ban);
-            saveSettings();
-            updateUi();
-        });
-        chip.append(text, remove);
-        globalList.append(chip);
-    }
+
 
     // 스텔스 감지 점수 뷰어
     const scoreBox = element('tns-score-box');
@@ -3647,7 +3627,7 @@ function renderUi({ stageOnly = false } = {}) {
             ? '누락·변경 상태 복구' : '상태 다시 분석';
         element('tns-refine').title = '선택한 보정 연결로 최신 답변을 분석합니다. 추가 AI 호출 비용이 발생합니다.';
         element('tns-force-arm-label').textContent = isFullyArmed() ? '개입 해제' : '지금 개입';
-        if (!element('tns-panel-settings')?.hidden) renderCardLinkPanel(settings);
+        if (!element('tns-panel-settings')?.hidden) { renderCardLinkPanel(settings); renderGlobalBanList(settings); }
         if (!element('tns-panel-state')?.hidden) renderStatePanel();
 
         updatePromptPreview();
@@ -4413,6 +4393,30 @@ function diagnosticRuntimeState() {
 const compactRepairRecords = new WeakMap();
 
 let sourceRulesUi = null;
+
+function renderGlobalBanList(settings) {
+    // 전역 하드 리밋 목록
+    const globalList = element('tns-global-ban-list');
+    globalList.replaceChildren();
+    for (const ban of settings.globalBans ?? []) {
+        const chip = document.createElement('span');
+        chip.className = 'tns-act-chip tns-custom-chip';
+        const text = document.createElement('span');
+        text.textContent = ban;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.title = '하드 리밋 해제';
+        remove.textContent = '×';
+        remove.addEventListener('click', () => {
+            const current = getSettings();
+            current.globalBans = (current.globalBans ?? []).filter((item) => item !== ban);
+            saveSettings();
+            updateUi();
+        });
+        chip.append(text, remove);
+        globalList.append(chip);
+    }
+}
 
 function diagnosticSaveResult(task, result) {
     return unifiedHost?.diagnosticPromise ? unifiedHost.diagnosticPromise(task, result) : result;
