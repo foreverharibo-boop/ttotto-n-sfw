@@ -33,12 +33,6 @@ def adapt_ui_performance(source, kind):
     # CardInject controls live in Settings, so hiding the scene-state tab must
     # not prevent their toggle, saved selections or empty-data note from rendering.
     replace('    renderCardLinkPanel(settings);\n', '')
-    # Hard-limit chips are settings controls too; keep them live on the Style page.
-    start = source.index('    // 전역 하드 리밋 목록\n')
-    end = source.index('\n    }', start) + len('\n    }')
-    limits = source[start:end]
-    source = source[:start] + source[end:]
-    source += '\nfunction renderGlobalBanList(settings) {\n' + limits + '\n}\n'
     start = source.index('function updateUi() {')
     end = source.index('\n}', start) + 2
     render = source[start:end]
@@ -52,7 +46,7 @@ def adapt_ui_performance(source, kind):
             return;
         }}""", 1)
     render = render.replace('        renderStatePanel();\n        autoSizeSceneFields();',
-                            f"        if (!element('{prefix}-panel-settings')?.hidden) {{ renderCardLinkPanel(settings); renderGlobalBanList(settings); }}\n"
+                            f"        if (!element('{prefix}-panel-settings')?.hidden) renderCardLinkPanel(settings);\n"
                             f"        if (!element('{prefix}-panel-state')?.hidden) renderStatePanel();")
     preview = render.index(f"        const preview = element('{prefix}-prompt-preview');")
     tail = render.index('    } catch', preview)

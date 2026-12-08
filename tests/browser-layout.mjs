@@ -22,8 +22,7 @@ ${await readFile(new URL('modes/sfw/settings.html', root), 'utf8')}
 ${await readFile(new URL('modes/nsfw/settings.html', root), 'utf8')}
 <script type="module">
 import { createUi } from '/ui.js';
-const runtime={owner:()=> 'sfw',chatReady:()=>true,settings:()=>({}),diagnosticsEnabled:()=>false,core:{commonSummary:()=>null},
-features:Object.fromEntries(['sfw','nsfw'].map(kind=>[kind,{renderUi(){},renderDiagnostics(){},getSettings:()=>({})}]))};
+const runtime={owner:()=> 'sfw',chatReady:()=>true,settings:()=>({}),diagnosticsEnabled:()=>false,core:{commonSummary:()=>null}};
 window.ui=createUi(()=>runtime);window.ready=true;
 </script>`;
 
@@ -35,7 +34,7 @@ test('narrow popup, theme collisions, hidden panels and missing stylesheet recov
             if (path === '/') { res.setHeader('Content-Type','text/html'); res.end(await fixture(req.url.includes('missing'))); return; }
             if (path === '/fixture-font.woff2' && process.env.LAYOUT_TEST_FONT) { res.setHeader('Content-Type','font/woff2'); res.end(await readFile(process.env.LAYOUT_TEST_FONT)); return; }
             if (path === '/style.css' && failStyle) { res.writeHead(503); res.end(); return; }
-            if (!/^\/(?:[\w-]+\/)*[\w-]+\.(js|css)$/.test(path)) { res.writeHead(404);res.end();return; }
+            if (!['/ui.js','/style.css','/modes/sfw/style.css','/modes/nsfw/style.css'].includes(path)) { res.writeHead(404);res.end();return; }
             res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'application/javascript');
             res.end(await readFile(new URL(path.slice(1),root)));
         } catch { res.writeHead(500);res.end(); }
@@ -75,9 +74,7 @@ test('narrow popup, theme collisions, hidden panels and missing stylesheet recov
     }
     // Larger text and a long diagnostic action must wrap without horizontal scrolling.
     await page.setViewportSize({width:320,height:640});
-    await page.evaluate(()=>{document.body.style.fontSize='24px';ui.open('sfw');
-        document.getElementById('tsf-panel-state').hidden=true; document.getElementById('tsf-panel-settings').hidden=false;
-        document.querySelector('.ttu-common-menu').open=true;});
+    await page.evaluate(()=>{document.body.style.fontSize='24px';ui.open('sfw');document.querySelector('.ttu-common-menu').open=true;});
     assert.equal(await page.locator('#ttu-body').evaluate(e=>e.scrollWidth>e.clientWidth+1),false);
     const action=await page.locator('.ttu-options button').first().boundingBox();
     assert.ok(action.width>100 && action.width<300 && action.height<120,JSON.stringify(action));
