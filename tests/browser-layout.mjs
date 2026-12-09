@@ -41,7 +41,7 @@ test('narrow popup, theme collisions, hidden panels and missing stylesheet recov
             if (path === '/') { res.setHeader('Content-Type','text/html'); res.end(await fixture(req.url.includes('missing'))); return; }
             if (path === '/fixture-font.woff2' && process.env.LAYOUT_TEST_FONT) { res.setHeader('Content-Type','font/woff2'); res.end(await readFile(process.env.LAYOUT_TEST_FONT)); return; }
             if (path === '/style.css' && failStyle) { res.writeHead(503); res.end(); return; }
-            if (!['/ui.js','/style.css','/settings-layout.js','/settings-layout.css','/scene-field-size.js','/compact-report.js','/scene-source-rules.js','/modes/sfw/style.css','/modes/nsfw/style.css'].includes(path)) { res.writeHead(404);res.end();return; }
+            if (!['/ui.js','/style.css','/settings-layout.js','/settings-layout.css','/settings-tabs.js','/settings-tabs.css','/scene-field-size.js','/compact-report.js','/scene-source-rules.js','/modes/sfw/style.css','/modes/nsfw/style.css'].includes(path)) { res.writeHead(404);res.end();return; }
             res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'application/javascript');
             res.end(await readFile(new URL(path.slice(1),root)));
         } catch { res.writeHead(500);res.end(); }
@@ -77,9 +77,16 @@ test('narrow popup, theme collisions, hidden panels and missing stylesheet recov
             assert.equal(state.bg,'rgb(255, 255, 255)');assert.equal(state.fallback,false);
             const prefix=kind==='sfw'?'tsf':'tns';
             await page.locator('#'+prefix+'-tab-settings').click();
-            await page.locator('#'+prefix+'-panel-settings').evaluate(section=>{
-                section.querySelectorAll('details').forEach(details=>details.open=true);
-            });
+            const settingsTabs=page.locator('#'+prefix+'-panel-settings .ttu-settings-tab');
+            assert.equal(await settingsTabs.count(),kind==='nsfw'?11:9);
+            for (const tab of await settingsTabs.all()) {
+                await tab.click();
+                assert.equal(await tab.getAttribute('aria-selected'),'true');
+                assert.equal(await page.locator('#'+prefix+'-panel-settings .ttu-settings-page:not([hidden])').count(),1);
+                assert.equal(await page.locator('#ttu-body').evaluate(e=>e.scrollWidth>e.clientWidth+1),false);
+            }
+            await settingsTabs.first().click();
+            assert.equal(await page.locator('#'+prefix+'-source-rules > summary').isVisible(),false);
             const compact=await page.evaluate(prefix=>{
                 const section=document.getElementById(prefix+'-panel-settings');
                 return {
@@ -100,6 +107,9 @@ test('narrow popup, theme collisions, hidden panels and missing stylesheet recov
             const copy=await help.getAttribute('aria-controls');assert.equal(await page.locator('#'+copy).isVisible(),true);
             assert.equal(await page.locator('#ttu-body').evaluate(e=>e.scrollWidth>e.clientWidth+1),false);
             await help.click();
+            await page.locator('#ttu-'+prefix+'-settings-tab-repeat').click();
+            await page.evaluate(k=>{ui.close();ui.open(k);},kind);
+            assert.equal(await page.locator('#ttu-'+prefix+'-settings-tab-repeat').getAttribute('aria-selected'),'true');
             if(width===320 && process.env.LAYOUT_SCREENSHOT_PREFIX) await page.screenshot({path:`${process.env.LAYOUT_SCREENSHOT_PREFIX}-${kind}.png`});
         }
         await page.keyboard.press('Escape');assert.equal(await page.locator('#ttu-overlay').isVisible(),false);

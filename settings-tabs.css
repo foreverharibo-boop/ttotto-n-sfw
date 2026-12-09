@@ -1,0 +1,44 @@
+/* Portable layer for the current unified popup; uses the live SillyTavern theme. */
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-browser { min-width: 0; margin-top: 12px; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-rail { min-width: 0; margin-bottom: 18px; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-tablist {
+    display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
+    gap: 5px; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden;
+    padding: 4px 2px 9px; overscroll-behavior-x: contain; scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--SmartThemeQuoteColor, currentColor) 30%, transparent) transparent;
+    scroll-padding-inline: 3px; -webkit-overflow-scrolling: touch;
+}
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-tab {
+    display: inline-flex !important; justify-content: center; align-items: center;
+    flex: 0 0 auto !important; width: auto !important; min-width: 0; min-height: 33px;
+    margin: 0; padding: 6px 11px; border: 1px solid transparent; border-radius: 7px;
+    background: transparent; box-shadow: none; color: inherit; font: inherit; font-size: 12px;
+    white-space: nowrap !important; word-break: keep-all; cursor: pointer;
+}
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-tab:hover { background: var(--ttu-soft); }
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-tab[aria-selected='true'] {
+    color: var(--SmartThemeBodyColor, inherit); font-weight: 600;
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor, currentColor) 13%, transparent);
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor, currentColor) 35%, transparent);
+}
+#ttu-overlay .ttu-settings-with-tabs .ttu-tabs-scroll-hint {
+    margin: 3px 2px 0; text-align: right; font-size: 11px; opacity: .6;
+}
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-page { padding: 0; margin: 0; min-width: 0; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-page-heading { margin: 0 0 16px; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-page-heading h2 {
+    font-size: 14px; font-weight: 600; line-height: 1.5; margin: 0 0 5px;
+}
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-page-heading small { margin: 0; font-size: 11px; opacity: .7; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-tabbed-group {
+    border: 0; margin: 0; padding: 0; background: transparent; box-shadow: none;
+}
+#ttu-overlay .ttu-settings-with-tabs .ttu-tabbed-group > summary { display: none !important; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-tabbed-group > summary::after { content: none !important; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-tabbed-group > .ttu-group-body { padding: 0; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-tabbed-group .ttu-explanation { margin-top: 10px; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-source-mode { margin-top: 0; }
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-tab:focus-visible,
+#ttu-overlay .ttu-settings-with-tabs .ttu-settings-page:focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, currentColor); outline-offset: -2px;
+}

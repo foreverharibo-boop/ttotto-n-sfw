@@ -1,6 +1,7 @@
 import { autoSizeSceneFields } from './scene-field-size.js';
 import { sceneCollectionFields } from './compact-report.js';
 import { arrangeSettings } from './settings-layout.js';
+import { mountSettingsTabs } from './settings-tabs.js';
 const ownerLabels = { sfw: '일반 장면 추적 중', nsfw: '친밀 장면 추적 중', waiting: '채팅을 열면 장면을 추적해요', off: '사용 중지' };
 
 export function createUi(getRuntime) {
@@ -252,6 +253,7 @@ export function createUi(getRuntime) {
         runtime.features[selected].renderUi({ stageOnly });
         if (!stageOnly) {
             arrangeSettings(document.getElementById(`ttotto-${selected}-settings`), selected === 'sfw' ? 'tsf' : 'tns');
+            mountSettingsTabs(document.getElementById(`ttotto-${selected}-settings`), selected === 'sfw' ? 'tsf' : 'tns');
             refreshSceneVisibility(runtime);
             const prefix = selected === 'sfw' ? 'tsf' : 'tns';
             if (!document.getElementById(`${prefix}-panel-state`)?.hidden) {

@@ -133,7 +133,7 @@ test('unified dialog paints only the selected mode and sizes only its visible st
     const source = readFileSync(new URL('../ui.js', import.meta.url), 'utf8');
     const start = source.indexOf('    function refresh(');
     const refresh = source.slice(start, source.indexOf('\n    function open(', start));
-    const calls = [];
+    const calls = [], mounts = [];
     const nodes = new Map();
     const node = id => {
         if (!nodes.has(id)) nodes.set(id, { id, hidden: false, classList: { add() {} }, style: { removeProperty() {} }, append(child) { child.parentElement = this; } });
@@ -144,7 +144,8 @@ test('unified dialog paints only the selected mode and sizes only its visible st
     const env = { overlay: { hidden: true, querySelectorAll: () => [] }, selected: 'sfw', ensureButton() {},
         getRuntime: () => runtime, status: {}, ownerLabels: {}, notificationCheckbox: {}, diagnosticCheckbox: {},
         document: { getElementById: node }, arrangedPanels: new Set(['sfw', 'nsfw'].map(kind => node(`ttotto-${kind}-settings`))),
-        arrangeSettings() {}, refreshSceneVisibility() {}, refreshSharedState() {}, autoSizeSceneFields: panel => calls.push(['size', panel.id]) };
+        arrangeSettings() {}, mountSettingsTabs: (panel, prefix) => mounts.push([panel.id, prefix]),
+        refreshSceneVisibility() {}, refreshSharedState() {}, autoSizeSceneFields: panel => calls.push(['size', panel.id]) };
     vm.createContext(env); vm.runInContext(refresh, env);
     env.refresh(); assert.equal(calls.length, 0);
     env.overlay.hidden = false; env.refresh();
@@ -155,4 +156,5 @@ test('unified dialog paints only the selected mode and sizes only its visible st
     env.refresh({ stageOnly: true, kind: 'nsfw' }); assert.deepEqual(calls.splice(0), [['nsfw', true]]);
     node('tns-panel-state').hidden = true; env.refresh();
     assert.deepEqual(calls.splice(0), [['nsfw', false]]);
+    assert.deepEqual(mounts, [['ttotto-sfw-settings', 'tsf'], ['ttotto-nsfw-settings', 'tns'], ['ttotto-nsfw-settings', 'tns']]);
 });
