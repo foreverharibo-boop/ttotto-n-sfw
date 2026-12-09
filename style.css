@@ -56,6 +56,14 @@
 #ttu-overlay .tns-tabs .menu_button {
     flex: 1 0 auto !important; white-space: nowrap !important;
 }
+/* Keep the secondary state/settings switch smaller than the scene-mode tabs. */
+#ttu-overlay #ttu-body :is(.tsf-tabs, .tns-tabs) {
+    justify-content: flex-start; gap: 6px; margin: 4px 0 8px;
+}
+#ttu-overlay #ttu-body :is(.tsf-tabs, .tns-tabs) .menu_button {
+    flex: 0 0 auto !important; min-width: 80px !important; min-height: 28px;
+    padding: 4px 10px; font-size: 12px; line-height: 1.35;
+}
 #ttu-overlay .ttu-header .menu_button { flex: 0 0 auto !important; min-width: 32px !important; }
 #ttu-overlay::backdrop { background: rgb(0 0 0 / 45%); }
 #ttu-overlay .ttu-dialog {
