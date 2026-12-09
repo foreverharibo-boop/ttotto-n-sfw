@@ -1,5 +1,6 @@
 import { autoSizeSceneFields } from './scene-field-size.js';
 import { sceneCollectionFields } from './compact-report.js';
+import { arrangeSettings } from './settings-layout.js';
 const ownerLabels = { sfw: '일반 장면 추적 중', nsfw: '친밀 장면 추적 중', waiting: '채팅을 열면 장면을 추적해요', off: '사용 중지' };
 
 export function createUi(getRuntime) {
@@ -34,6 +35,8 @@ export function createUi(getRuntime) {
         const dialog = el('div', undefined, 'ttu-dialog');
         const header = el('div', undefined, 'ttu-header');
         const titles = el('div'); const title = el('strong', '또또(N)SFW'); title.id = 'ttu-title';
+        // Preserve the original developer-title gesture after removing the duplicate heading.
+        title.addEventListener('click', () => document.getElementById(selected === 'sfw' ? 'tsf-header-title' : 'tns-developer-title')?.click());
         status = el('small', '장면 관리', 'ttu-status'); titles.append(title, status);
         const closeButton = el('button', '✕', 'menu_button'); closeButton.type = 'button';
         closeButton.setAttribute('aria-label', '닫기'); closeButton.addEventListener('click', close);
@@ -248,6 +251,7 @@ export function createUi(getRuntime) {
         }
         runtime.features[selected].renderUi({ stageOnly });
         if (!stageOnly) {
+            arrangeSettings(document.getElementById(`ttotto-${selected}-settings`), selected === 'sfw' ? 'tsf' : 'tns');
             refreshSceneVisibility(runtime);
             const prefix = selected === 'sfw' ? 'tsf' : 'tns';
             if (!document.getElementById(`${prefix}-panel-state`)?.hidden) {

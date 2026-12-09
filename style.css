@@ -1,5 +1,6 @@
 @import url('./modes/sfw/style.css');
 @import url('./modes/nsfw/style.css');
+@import url('./settings-layout.css');
 
 #ttu-overlay[hidden], #ttu-overlay:not([open]), #ttu-overlay #ttu-body [hidden] { display: none !important; }
 /* The modal top layer escapes transformed chat/body containing blocks. */
@@ -88,7 +89,7 @@
 .ttu-common-menu { margin-bottom: 14px; }
 .ttu-common-menu > summary { cursor: pointer; padding: 4px 0; }
 .ttu-common-menu > .ttu-options { padding: 10px 0; }
-#ttu-body .tsf-drawer-header, #ttu-body .tns-drawer-header { display: flex !important; margin-bottom: 12px; }
+#ttu-body .tsf-drawer-header, #ttu-body .tns-drawer-header { display: none !important; }
 #ttu-body .inline-drawer-icon { display: none; }
 #ttu-body .inline-drawer-content { display: block !important; }
 #ttu-body .ttotto-sfw-settings, #ttu-body .ttotto-nsfw-settings { width: 100%; min-width: 0; }

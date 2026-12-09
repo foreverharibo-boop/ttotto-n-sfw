@@ -22,7 +22,14 @@ ${await readFile(new URL('modes/sfw/settings.html', root), 'utf8')}
 ${await readFile(new URL('modes/nsfw/settings.html', root), 'utf8')}
 <script type="module">
 import { createUi } from '/ui.js';
-const runtime={owner:()=> 'sfw',chatReady:()=>true,settings:()=>({}),diagnosticsEnabled:()=>false,core:{commonSummary:()=>null}};
+const runtime={owner:()=> 'sfw',chatReady:()=>true,settings:()=>({}),diagnosticsEnabled:()=>false,core:{commonSummary:()=>null},
+    features:Object.fromEntries(['sfw','nsfw'].map(kind=>[kind,{renderUi(){},renderDiagnostics(){},getSettings:()=>({})}]))};
+window.originalControls=[...document.querySelectorAll('input,select,textarea')];
+for(const prefix of ['tsf','tns']) for(const name of ['state','settings']) {
+    document.getElementById(prefix+'-tab-'+name).addEventListener('click',()=>{
+        for(const target of ['state','settings']) document.getElementById(prefix+'-panel-'+target).hidden=target!==name;
+    });
+}
 window.ui=createUi(()=>runtime);window.ready=true;
 </script>`;
 
@@ -34,7 +41,7 @@ test('narrow popup, theme collisions, hidden panels and missing stylesheet recov
             if (path === '/') { res.setHeader('Content-Type','text/html'); res.end(await fixture(req.url.includes('missing'))); return; }
             if (path === '/fixture-font.woff2' && process.env.LAYOUT_TEST_FONT) { res.setHeader('Content-Type','font/woff2'); res.end(await readFile(process.env.LAYOUT_TEST_FONT)); return; }
             if (path === '/style.css' && failStyle) { res.writeHead(503); res.end(); return; }
-            if (!['/ui.js','/style.css','/modes/sfw/style.css','/modes/nsfw/style.css'].includes(path)) { res.writeHead(404);res.end();return; }
+            if (!['/ui.js','/style.css','/settings-layout.js','/settings-layout.css','/scene-field-size.js','/compact-report.js','/scene-source-rules.js','/modes/sfw/style.css','/modes/nsfw/style.css'].includes(path)) { res.writeHead(404);res.end();return; }
             res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'application/javascript');
             res.end(await readFile(new URL(path.slice(1),root)));
         } catch { res.writeHead(500);res.end(); }
@@ -68,6 +75,31 @@ test('narrow popup, theme collisions, hidden panels and missing stylesheet recov
             assert.ok(state.buttons.every(b=>b.width>50&&b.height<60),JSON.stringify({width,kind,state}));
             assert.equal(state.hidden,'none');assert.equal(state.other,'none');assert.equal(state.outside,'20px');
             assert.equal(state.bg,'rgb(255, 255, 255)');assert.equal(state.fallback,false);
+            const prefix=kind==='sfw'?'tsf':'tns';
+            await page.locator('#'+prefix+'-tab-settings').click();
+            await page.locator('#'+prefix+'-panel-settings').evaluate(section=>{
+                section.querySelectorAll('details').forEach(details=>details.open=true);
+            });
+            const compact=await page.evaluate(prefix=>{
+                const section=document.getElementById(prefix+'-panel-settings');
+                return {
+                    overflow:section.scrollWidth>section.clientWidth+1,
+                    intact:originalControls.every(node=>node.isConnected),
+                    font:getComputedStyle(section).fontSize,
+                    duplicate:getComputedStyle(document.querySelector('.'+prefix+'-drawer-header')).display,
+                    collection:section.querySelectorAll('.'+prefix+'-scene-collection-grid input').length,
+                };
+            },prefix);
+            assert.equal(compact.overflow,false,JSON.stringify({width,kind,compact}));
+            assert.equal(compact.intact,true);assert.equal(compact.font,'13px');assert.equal(compact.duplicate,'none');
+            assert.equal(compact.collection,kind==='nsfw'?9:8);
+            const help=page.locator('#'+prefix+'-panel-settings .ttu-help-button').first();
+            const chat=page.locator('#'+prefix+'-chat-enabled');const checked=await chat.isChecked();
+            await help.click();assert.equal(await help.getAttribute('aria-expanded'),'true');
+            assert.equal(await chat.isChecked(),checked);
+            const copy=await help.getAttribute('aria-controls');assert.equal(await page.locator('#'+copy).isVisible(),true);
+            assert.equal(await page.locator('#ttu-body').evaluate(e=>e.scrollWidth>e.clientWidth+1),false);
+            await help.click();
             if(width===320 && process.env.LAYOUT_SCREENSHOT_PREFIX) await page.screenshot({path:`${process.env.LAYOUT_SCREENSHOT_PREFIX}-${kind}.png`});
         }
         await page.keyboard.press('Escape');assert.equal(await page.locator('#ttu-overlay').isVisible(),false);

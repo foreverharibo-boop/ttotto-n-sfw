@@ -144,7 +144,7 @@ test('unified dialog paints only the selected mode and sizes only its visible st
     const env = { overlay: { hidden: true, querySelectorAll: () => [] }, selected: 'sfw', ensureButton() {},
         getRuntime: () => runtime, status: {}, ownerLabels: {}, notificationCheckbox: {}, diagnosticCheckbox: {},
         document: { getElementById: node }, arrangedPanels: new Set(['sfw', 'nsfw'].map(kind => node(`ttotto-${kind}-settings`))),
-        refreshSceneVisibility() {}, refreshSharedState() {}, autoSizeSceneFields: panel => calls.push(['size', panel.id]) };
+        arrangeSettings() {}, refreshSceneVisibility() {}, refreshSharedState() {}, autoSizeSceneFields: panel => calls.push(['size', panel.id]) };
     vm.createContext(env); vm.runInContext(refresh, env);
     env.refresh(); assert.equal(calls.length, 0);
     env.overlay.hidden = false; env.refresh();

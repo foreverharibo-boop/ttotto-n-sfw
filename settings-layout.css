@@ -1,0 +1,96 @@
+/* Compact approved settings layout, scoped to the unified popup and live theme. */
+#ttu-overlay #ttu-title { font-size: 16px; font-weight: 600; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#ttu-overlay .ttu-header .ttu-status { font-size: 11px; }
+#ttu-overlay .ttu-tabs .menu_button,
+#ttu-overlay :is(.tsf-tabs, .tns-tabs) .menu_button { font-size: 13px; padding: 7px 6px; }
+#ttu-overlay .ttu-common-menu { font-size: 12px; margin-bottom: 8px; }
+#ttu-overlay .ttu-compact-settings {
+    --ttu-soft: color-mix(in srgb, var(--SmartThemeQuoteColor, currentColor) 8%, transparent);
+    --ttu-line: var(--SmartThemeBorderColor, currentColor);
+    display: block !important; font-size: 13px; line-height: 1.5; padding: 0;
+}
+#ttu-overlay .ttu-compact-settings :is(label, div, details) { min-width: 0; box-sizing: border-box; }
+#ttu-overlay .ttu-compact-settings :is(strong, b) { font-weight: 500; }
+#ttu-overlay .ttu-compact-settings :is(small, .ttu-help-copy p) { display: block; font-size: 11px; line-height: 1.6; opacity: .78; }
+#ttu-overlay .ttu-compact-settings p { margin: 6px 0; }
+#ttu-overlay .ttu-compact-settings :is(.text_pole, select, textarea) {
+    width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box;
+    font-family: inherit; font-size: 12px; line-height: 1.5; padding: 7px 8px; margin: 0;
+    border-radius: 5px;
+}
+#ttu-overlay .ttu-compact-settings textarea { min-height: 90px; resize: vertical; }
+#ttu-overlay .ttu-compact-settings input[type='checkbox'] { width: 14px; height: 14px; flex-shrink: 0; margin: 0; }
+#ttu-overlay .ttu-compact-settings input[type='range'] { width: 100%; min-width: 0; margin: 3px 0; }
+#ttu-overlay .ttu-compact-settings .menu_button { font-size: 12px; padding: 6px 9px; margin: 0; }
+#ttu-overlay .ttu-compact-settings :is(.tns-setting-row, .tsf-setting-row) {
+    display: flex !important; justify-content: space-between; align-items: center;
+    gap: 9px; min-height: 35px; padding: 0; margin: 5px 0;
+}
+#ttu-overlay .ttu-compact-settings :is(.tns-field, .tsf-field) {
+    display: grid !important; gap: 6px; margin: 8px 0;
+}
+#ttu-overlay .ttu-compact-settings :is(.tns-field, .tsf-field) > span { font-size: 12px; }
+#ttu-overlay .ttu-compact-settings :is(.tns-field, .tsf-field):has(> select) {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: center;
+}
+#ttu-overlay .ttu-compact-settings :is(.ttu-settings-group, .tns-custom-injection, .tsf-custom-injection, .ttu-problems) {
+    border: 0; border-bottom: 1px solid var(--ttu-line); border-radius: 0;
+    padding: 0; margin: 0; background: transparent; box-shadow: none;
+}
+#ttu-overlay .ttu-compact-settings :is(.ttu-settings-group, .tns-custom-injection, .tsf-custom-injection, .ttu-problems) > summary {
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+    min-height: 42px; gap: 10px; padding: 10px 0; box-sizing: border-box;
+    font-size: 13px; font-weight: 500; cursor: pointer;
+}
+#ttu-overlay .ttu-compact-settings summary::-webkit-details-marker { display: none; }
+#ttu-overlay .ttu-compact-settings :is(.ttu-settings-group, .tns-custom-injection, .tsf-custom-injection, .ttu-problems) > summary::after {
+    content: '⌄'; font-size: 16px; opacity: .7;
+}
+#ttu-overlay .ttu-compact-settings details[open] > summary { color: var(--SmartThemeQuoteColor, inherit); }
+#ttu-overlay .ttu-compact-settings details[open] > summary::after { transform: rotate(180deg); }
+#ttu-overlay .ttu-compact-settings .ttu-group-body { padding: 0 0 10px; }
+#ttu-overlay .ttu-compact-settings :is(.tns-custom-injection, .tsf-custom-injection)[open] { padding-bottom: 10px; }
+#ttu-overlay .ttu-compact-settings .ttu-help-wrap { position: relative; }
+#ttu-overlay .ttu-compact-settings .ttu-help-wrap > :is(.tns-field, .tsf-field, .tns-setting-row, .tsf-setting-row) { margin-right: 28px; }
+#ttu-overlay .ttu-compact-settings .ttu-help-wrap:has(> [hidden]:not(.ttu-help-copy)) { display: none !important; }
+#ttu-overlay .ttu-compact-settings .ttu-help-button {
+    position: absolute; top: 0; right: -2px; width: 28px; height: 32px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 5px; box-shadow: none; background: transparent;
+    color: inherit; font: inherit; font-size: 14px; padding: 4px; margin: 0; cursor: pointer;
+}
+#ttu-overlay .ttu-compact-settings .ttu-help-copy {
+    margin: 4px 0 10px; padding: 9px; background: var(--ttu-soft); border-radius: 5px;
+}
+#ttu-overlay .ttu-compact-settings .ttu-help-copy :is(p, small) { margin: 5px 0; }
+#ttu-overlay .ttu-compact-settings .ttu-explanation { margin: 7px 0 0; }
+#ttu-overlay .ttu-compact-settings .ttu-explanation > summary { font-size: 11px; list-style: none; padding: 5px 0; cursor: pointer; opacity: .78; }
+#ttu-overlay .ttu-compact-settings .ttu-explanation > summary::before { content: 'ⓘ '; }
+#ttu-overlay .ttu-compact-settings .ttu-explanation[open] { padding: 0 8px 8px; background: var(--ttu-soft); border-radius: 5px; }
+#ttu-overlay .ttu-compact-settings :is(.tns-scene-collection-grid, .tsf-scene-collection-grid) {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 10px; margin: 9px 0;
+}
+#ttu-overlay .ttu-compact-settings :is(.tns-scene-collection-grid, .tsf-scene-collection-grid) label,
+#ttu-overlay .ttu-compact-settings :is(.tns-scene-collection, .tsf-scene-collection) > label {
+    display: flex !important; align-items: center; gap: 8px; min-height: 32px; font-size: 12px;
+}
+#ttu-overlay .ttu-compact-settings :is(.tns-scene-record-language, .tsf-scene-record-language, .ttu-source-mode) {
+    display: grid !important; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    align-items: center; gap: 8px; margin: 5px 0 9px; font-size: 12px;
+}
+#ttu-overlay .ttu-compact-settings .ttu-source-compose { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#ttu-overlay .ttu-compact-settings .ttu-source-compose > button { grid-column: 1 / -1; justify-self: end; }
+#ttu-overlay .ttu-compact-settings :is(.tns-custom-ban-row, .tsf-custom-ban-row) { display: flex !important; gap: 6px; }
+#ttu-overlay .ttu-compact-settings :is(.tns-card-link-box, .tsf-card-link-box) {
+    border: 0; border-left: 2px solid var(--ttu-line); border-radius: 0;
+    padding: 3px 0 8px 9px; margin: 2px 0 12px; background: transparent;
+}
+#ttu-overlay .ttu-compact-settings :is(button, summary):focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, currentColor); outline-offset: -2px;
+}
+@media (max-width: 360px) {
+    #ttu-overlay .ttu-compact-settings :is(.tns-field, .tsf-field):has(> select),
+    #ttu-overlay .ttu-compact-settings :is(.tns-scene-record-language, .tsf-scene-record-language, .ttu-source-mode) { grid-template-columns: 1fr; gap: 5px; }
+    #ttu-overlay .ttu-compact-settings .ttu-help-wrap > :is(.tns-field, .tsf-field) { margin-right: 0; }
+    #ttu-overlay .ttu-compact-settings .ttu-help-wrap > :is(.tns-field, .tsf-field) > span { padding-right: 28px; }
+}
