@@ -56,6 +56,5 @@ for (const kind of ['nsfw', 'sfw']) {
         assert.equal(tabs[0].getAttribute('aria-selected'), 'true');
         assert.equal(controller.select('does-not-exist'), false);
         assert.equal(section.querySelectorAll('.ttu-settings-tablist').length, 1);
-        controller.disconnect();
     });
 }

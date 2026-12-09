@@ -31,9 +31,7 @@ export function mountSettingsTabs(root, prefix) {
     const nav = make('div', undefined, 'ttu-settings-tablist');
     nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', '설정 메뉴');
     nav.setAttribute('aria-orientation', 'horizontal');
-    const hint = make('small', '메뉴를 옆으로 밀어볼 수 있어요', 'ttu-tabs-scroll-hint');
-    hint.hidden = true;
-    rail.append(nav, hint); shell.append(rail);
+    rail.append(nav); shell.append(rail);
     groups[0].before(shell);
     let selected = null;
     const entries = [];
@@ -86,15 +84,11 @@ export function mountSettingsTabs(root, prefix) {
         if (reveal && current.tab.getClientRects?.().length) {
             current.tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
-        refreshOverflow(); return true;
+        return true;
     }
-    function refreshOverflow() { hint.hidden = nav.scrollWidth <= nav.clientWidth + 1; }
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(refreshOverflow) : null;
-    observer?.observe(nav);
     section.classList.add('ttu-settings-with-tabs');
     select(entries[0].key);
-    const controller = { select, refreshOverflow, get selected() { return selected; },
-        disconnect() { observer?.disconnect(); } };
+    const controller = { select, get selected() { return selected; } };
     mounted.set(section, controller);
     return controller;
 }
