@@ -14,7 +14,7 @@
     height: var(--ttu-viewport-height, 100dvh) !important;
     max-width: none !important; max-height: none !important;
     margin: 0 !important; border: 0 !important;
-    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     box-sizing: border-box; transform: none !important;
     display: flex !important; align-items: center; justify-content: center;
     overflow: hidden; background: transparent; box-shadow: none;
@@ -24,7 +24,7 @@
 /* Protect geometry only inside this popup. Keep theme colors, fonts and decoration. */
 #ttu-overlay .ttu-dialog {
     display: flex !important; flex-direction: column !important;
-    width: 100% !important; min-width: 0 !important; max-width: 760px !important;
+    width: 100% !important; min-width: 0 !important; max-width: 460px !important;
 }
 #ttu-overlay .ttu-header,
 #ttu-overlay .ttu-tabs,
@@ -68,8 +68,9 @@
 #ttu-overlay::backdrop { background: rgb(0 0 0 / 45%); }
 #ttu-overlay .ttu-dialog {
     position: relative; inset: auto; transform: none;
-    display: flex; flex-direction: column; flex: 0 1 760px;
-    width: 100%; max-width: 760px; max-height: 100%; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; flex: 0 1 460px;
+    /* Match the standalone popups, while fitting a reduced visual viewport. */
+    width: 100%; max-width: 460px; max-height: min(88vh, 100%); min-width: 0; min-height: 0;
     margin: 0; box-sizing: border-box;
     border: 1px solid var(--SmartThemeBorderColor, currentColor); border-radius: 14px;
     background: var(--SmartThemeBlurTintColor, #202229); color: var(--SmartThemeBodyColor, #ededf2);
@@ -105,7 +106,6 @@
 #ttu-wand-button { border: none; background: transparent; box-shadow: none; color: var(--SmartThemeBodyColor, inherit); font: inherit; cursor: pointer; text-align: left; }
 #ttu-wand-button:focus-visible { outline: 1px solid var(--SmartThemeQuoteColor, currentColor); outline-offset: -1px; }
 @media (max-width: 480px) {
-    #ttu-overlay { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
     #ttu-overlay .ttu-header { padding: 12px; }
     #ttu-overlay .ttu-body { padding: 12px; }
     #ttu-overlay .ttu-tabs { padding: 0 10px 10px; gap: 4px; }
