@@ -33,6 +33,12 @@ def adapt_ui_performance(source, kind):
     # CardInject controls live in Settings, so hiding the scene-state tab must
     # not prevent their toggle, saved selections or empty-data note from rendering.
     replace('    renderCardLinkPanel(settings);\n', '')
+    # Global bans belong to Settings, not to the scene-state render pass.
+    start = source.index('    // 전역 하드 리밋 목록\n')
+    end = source.index('    // 스텔스 감지 점수 뷰어', start) if kind == 'nsfw' else source.index('\n}', start)
+    bans = source[start:end].rstrip()
+    source = source[:start].rstrip() + "\n" + source[end:]
+    source += '\nfunction renderGlobalBans(settings) {\n' + bans + '\n}\n'
     start = source.index('function updateUi() {')
     end = source.index('\n}', start) + 2
     render = source[start:end]
@@ -46,7 +52,10 @@ def adapt_ui_performance(source, kind):
             return;
         }}""", 1)
     render = render.replace('        renderStatePanel();\n        autoSizeSceneFields();',
-                            f"        if (!element('{prefix}-panel-settings')?.hidden) renderCardLinkPanel(settings);\n"
+                            f"        if (!element('{prefix}-panel-settings')?.hidden) {{\n"
+                            "            renderCardLinkPanel(settings);\n"
+                            "            renderGlobalBans(settings);\n"
+                            "        }\n"
                             f"        if (!element('{prefix}-panel-state')?.hidden) renderStatePanel();")
     preview = render.index(f"        const preview = element('{prefix}-prompt-preview');")
     tail = render.index('    } catch', preview)

@@ -188,8 +188,10 @@ export function createRuntime(getContext, { onUi = () => {}, open = () => {}, no
         if (next === owner) return;
         const previous = owner; owner = next;
         clearTimeout(transitionTimer);
-        if (previous !== null && previous !== 'waiting' && next !== 'waiting' && chatReady() && settings().transitionNotifications) transitionTimer = setTimeout(() => {
-            if (chatReady() && owner === next) notify?.info?.({ sfw: '일반 장면 추적 중', nsfw: '친밀 장면 추적 중', waiting: '장면 감지 대기 중', off: '사용 중지' }[next], '또또(N)SFW');
+        // A real chat can wait when SFW is disabled. That is a valid transition,
+        // unlike initial load/chat switching (owner is reset to null there).
+        if (previous !== null && chatReady() && settings().transitionNotifications) transitionTimer = setTimeout(() => {
+            if (active && chatReady() && owner === next && settings().transitionNotifications) notify?.info?.({ sfw: '일반 장면 추적 중', nsfw: '친밀 장면 추적 중', waiting: '장면 감지 대기 중', off: '사용 중지' }[next], '또또(N)SFW');
         }, 200);
     }
     function dispatch(event, ...args) {

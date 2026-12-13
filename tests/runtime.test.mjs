@@ -1531,3 +1531,32 @@ test('collection does no diagnostic cache scans while recording is disabled', as
         assert.ok(scans > 0);
     } finally { r.runtime.stop(); }
 });
+
+
+test('enabled transition alerts include waiting-to-active and active-to-waiting with UI closed', async () => {
+    const r = setup();
+    r.context.extensionSettings['ttotto-sfw'].enabled = false;
+    await r.runtime.start({ withUi: false });
+    try {
+        r.runtime.settings().transitionNotifications = true;
+        await Promise.resolve();
+        assert.equal(r.runtime.owner(), 'waiting');
+        r.context.chat.push({ mes: 'Current scene.' + tags(8) });
+        r.source.emit('MESSAGE_RECEIVED', 0);
+        await new Promise(resolve => setTimeout(resolve, 230));
+        assert.equal(r.runtime.owner(), 'nsfw');
+        assert.deepEqual(r.toasts, [['info', '친밀 장면 추적 중']]);
+        r.context.chat.push({ mes: 'They discussed their travel plans.' + tags(0) });
+        r.source.emit('MESSAGE_RECEIVED', 1);
+        await new Promise(resolve => setTimeout(resolve, 230));
+        assert.equal(r.runtime.owner(), 'waiting');
+        assert.deepEqual(r.toasts.at(-1), ['info', '장면 감지 대기 중']);
+        assert.equal(r.toasts.length, 2);
+        r.runtime.settings().transitionNotifications = false;
+        r.context.chat.push({ mes: 'Another scene.' + tags(8) });
+        r.source.emit('MESSAGE_RECEIVED', 2);
+        await new Promise(resolve => setTimeout(resolve, 230));
+        assert.equal(r.runtime.owner(), 'nsfw');
+        assert.equal(r.toasts.length, 2);
+    } finally { r.runtime.stop(); }
+});

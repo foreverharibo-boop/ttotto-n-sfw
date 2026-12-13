@@ -44,7 +44,7 @@ for (const kind of ['sfw', 'nsfw']) {
         };
         vm.createContext(env);
         vm.runInContext(['modeUiVisible', 'updateUi', 'updateSlowBurnUi', 'updatePromptPreview', 'renderUi', 'renderDiagnostics', 'diagnosticRecord',
-            'renderCardLinkPanel', 'cardLinkOptions', 'activeCharacterEntries', 'bindSetting']
+            'renderGlobalBans', 'renderCardLinkPanel', 'cardLinkOptions', 'activeCharacterEntries', 'bindSetting']
             .map(name => functionSource(source, name)).join('\n'), env);
         env.bindSetting(`${prefix}-card-link`, 'cardLinkEnabled', Boolean);
         node(`${prefix}-card-link`).type = 'checkbox';
@@ -108,6 +108,24 @@ for (const kind of ['sfw', 'nsfw']) {
         assert.match(r.node(`${prefix}-card-link-note`).textContent, /고른 1개/);
         toggle.checked = false; toggle.change(); r.env.renderUi();
         assert.equal(r.node(`${prefix}-card-link-box`).hidden, true);
+        assert.equal(r.calls.scene + r.calls.stage + r.calls.preview, 0);
+    });
+    test(`${kind}: global hard limits render and remove in settings with the state tab hidden`, () => {
+        const r = setup(); r.node(`${prefix}-panel-state`).hidden = true;
+        r.settings.globalBans = ['first limit', 'second limit'];
+        r.env.renderUi();
+        const list = r.node(`${prefix}-global-ban-list`);
+        assert.equal(list.children.length, 2);
+        assert.equal(list.children[0].children[0].textContent, 'first limit');
+        list.children[0].children[1].click(); r.env.renderUi();
+        assert.deepEqual(r.settings.globalBans, ['second limit']);
+        assert.equal(list.children.length, 1);
+        r.node('ttu-overlay').hidden = true; list.replaceChildren(); r.env.renderUi();
+        assert.equal(list.children.length, 0);
+        r.node('ttu-overlay').hidden = false; r.env.renderUi();
+        assert.equal(list.children.length, 1);
+        list.children[0].children[1].click(); r.env.renderUi();
+        assert.equal(list.children.length, 0);
         assert.equal(r.calls.scene + r.calls.stage + r.calls.preview, 0);
     });
     test(`${kind}: saved CardInject selection and empty-data guidance render on opening settings`, () => {
