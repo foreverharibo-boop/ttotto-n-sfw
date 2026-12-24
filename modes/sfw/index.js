@@ -1052,6 +1052,11 @@ function getSettings() {
         context.extensionSettings[MODULE_NAME] = structuredClone(DEFAULT_SETTINGS);
     }
     const settings = context.extensionSettings[MODULE_NAME];
+    if (settings.enabled !== true) {
+        settings.enabled = true;
+        context.saveSettingsDebounced?.();
+    }
+
     const previousSchemaVersion = Number(settings.settingsSchemaVersion) || 0;
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
         if (settings[key] === undefined) settings[key] = structuredClone(value);

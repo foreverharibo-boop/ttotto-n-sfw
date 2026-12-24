@@ -1127,7 +1127,7 @@ test('disabling intimate mode releases SFW and disabling both clears directives'
         r.runtime.poll(); await r.runtime.intercept([], 1000, null, 'normal');
         assert.equal(r.runtime.owner(), 'sfw');
         assert.match(r.prompts[PROMPT_KEY], /Important object "key": Desk/);
-        r.runtime.settings().engines.sfw.enabled = false;
+        r.runtime.features.sfw.getChatMeta().enabled = false;
         r.runtime.poll(); await r.runtime.intercept([], 1000, null, 'normal');
         assert.equal(r.prompts[PROMPT_KEY], '');
         assert.equal(r.runtime.owner(), 'waiting');
@@ -1340,7 +1340,7 @@ test('diagnostics retain receive/body/collection evidence while central state is
 });
 
 test('intimate-only report collects and injects objects and full character facts with SFW disabled', async () => {
-    const r = setup(); r.context.extensionSettings['ttotto-sfw'].enabled = false;
+    const r = setup(); r.context.chatMetadata.ttottoSfw = { chatSchemaVersion: 1, enabled: false };
     await r.runtime.start({ withUi: false });
     try {
         r.context.chat.push({ mes: 'Full record.' + `<scene_state>${JSON.stringify({ ...nsfw, scene: sfw })}</scene_state>` });
@@ -1368,7 +1368,7 @@ test('intimate-only report collects and injects objects and full character facts
 
 test('intimate repair requests, saves and reinjects its full scene record', async () => {
     const r = setup({ chat: [{ mes: 'Scene without report.' }] });
-    r.context.extensionSettings['ttotto-sfw'].enabled = false;
+    r.context.chatMetadata.ttottoSfw = { chatSchemaVersion: 1, enabled: false };
     r.context.extensionSettings['ttotto-nsfw'].armMode = 'manual';
     let request;
     r.context.generateRaw = async ({ prompt }) => { request = prompt; return JSON.stringify({ ...nsfw, scene: sfw }); };
@@ -1535,7 +1535,7 @@ test('collection does no diagnostic cache scans while recording is disabled', as
 
 test('enabled transition alerts include waiting-to-active and active-to-waiting with UI closed', async () => {
     const r = setup();
-    r.context.extensionSettings['ttotto-sfw'].enabled = false;
+    r.context.chatMetadata.ttottoSfw = { chatSchemaVersion: 1, enabled: false };
     await r.runtime.start({ withUi: false });
     try {
         r.runtime.settings().transitionNotifications = true;
@@ -1558,5 +1558,52 @@ test('enabled transition alerts include waiting-to-active and active-to-waiting 
         await new Promise(resolve => setTimeout(resolve, 230));
         assert.equal(r.runtime.owner(), 'nsfw');
         assert.equal(r.toasts.length, 2);
+    } finally { r.runtime.stop(); }
+});
+
+for (const existingUnified of [false, true]) test(`SFW hidden master OFF is repaired without resetting chat choice (${existingUnified ? 'unified' : 'legacy'})`, async () => {
+    const r = setup();
+    const legacy = r.context.extensionSettings['ttotto-sfw'];
+    legacy.enabled = false;
+    r.context.chatMetadata.ttottoSfw = { chatSchemaVersion: 1, enabled: false };
+    if (existingUnified) {
+        r.context.extensionSettings[SETTINGS_KEY] = { schemaVersion: 1, engines: { sfw: structuredClone(legacy) } };
+        r.context.chatMetadata[META_KEY] = { schemaVersion: 1, engines: { sfw: { chatSchemaVersion: 1, enabled: false } } };
+    }
+    let saves = 0;
+    r.context.saveSettingsDebounced = () => saves++;
+    await r.runtime.start({ withUi: false });
+    try {
+        const f = r.runtime.features.sfw;
+        assert.equal(f.getSettings().enabled, true);
+        assert.equal(f.getChatMeta().enabled, false);
+        assert.equal(r.runtime.owner(), 'waiting');
+        assert.equal(legacy.enabled, false, 'original standalone settings remain untouched');
+        const saved = saves;
+        for (let i = 0; i < 3; i++) f.getSettings();
+        assert.equal(saves, saved, 'normal reads do not repeatedly save');
+        // Exercise the actual click handler against the live migrated settings.
+        const source = readFileSync(new URL('../modes/sfw/index.js', import.meta.url), 'utf8');
+        const handler = source.match(/function forceToggleArm\(\) \{[\s\S]*?\n\}/)[0];
+        const box = vm.createContext({ getSettings: f.getSettings, getChatMeta: f.getChatMeta,
+            saveChatMeta: f.saveChatMeta, resetSlowBurnSession() {}, syncNsfwSuspension() {}, updateUi() {},
+            startSlowBurnSessionIfNeeded() {}, toastr: { warning() { assert.fail('hidden master must not block'); }, info() {} } });
+        vm.runInContext(handler + '\nforceToggleArm();', box);
+        assert.equal(f.getChatMeta().enabled, true);
+        r.context.chat.push({ mes: 'They discussed their trip.' + tags(0) });
+        r.source.emit('MESSAGE_RECEIVED', 0);
+        await r.runtime.intercept([], 0, null, 'normal');
+        assert.equal(r.runtime.owner(), 'sfw');
+        assert.match(r.prompts[PROMPT_KEY], /Important object "key": Desk/);
+        vm.runInContext('forceToggleArm();', box);
+        assert.equal(f.getChatMeta().enabled, false);
+        r.runtime.stop(); await r.runtime.start({ withUi: false });
+        assert.equal(f.getChatMeta().enabled, false, 'restart preserves user OFF');
+        const firstChat = r.context.chatMetadata;
+        r.context.chatMetadata = {}; r.context.chatId = 'other'; r.source.emit('CHAT_CHANGED');
+        assert.equal(f.getChatMeta().enabled, true, 'new chat defaults ON');
+        r.context.chatMetadata = firstChat; r.context.chatId = 'test-chat'; r.source.emit('CHAT_CHANGED');
+        assert.equal(f.getChatMeta().enabled, false, 'returning to previous chat preserves OFF');
+        assert.equal(r.runtime.features.nsfw.getSettings().exitBridge, true);
     } finally { r.runtime.stop(); }
 });

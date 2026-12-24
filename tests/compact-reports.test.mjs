@@ -13,7 +13,7 @@ const record = (heat = 8) => ({ _v: 2, scene: structuredClone(scene), heat, stag
 const tag = (kind, data) => `<${kind === 'sfw' ? 'sfw_scene' : 'scene_state'}>${JSON.stringify(data)}</${kind === 'sfw' ? 'sfw_scene' : 'scene_state'}>`;
 function setup({ sfw = true, nsfw = true, mode = 'auto', autoRefine = false } = {}) {
     const source = new EventEmitter(), prompts = {};
-    const context = { characterId: 0, chatId: 'a', chat: [], chatMetadata: {}, extensionSettings: {
+    const context = { characterId: 0, chatId: 'a', chat: [], chatMetadata: { ttottoSfw: { chatSchemaVersion: 1, enabled: sfw } }, extensionSettings: {
         'ttotto-sfw': { enabled: sfw, settingsSchemaVersion: 4, autoRefine, slowBurnEnabled: false },
         'ttotto-nsfw': { enabled: nsfw, settingsSchemaVersion: 3, adultConfirmed: true, armMode: mode, autoRefine, slowBurnEnabled: false },
     }, eventSource: source, eventTypes: Object.fromEntries(['MESSAGE_RECEIVED','MESSAGE_SWIPED','MESSAGE_EDITED','CHAT_CHANGED','GENERATION_STARTED','GENERATION_ENDED'].map(x=>[x,x])),

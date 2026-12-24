@@ -9,6 +9,17 @@ from nsfw_stage_policy import adapt_stage_policy
 
 
 def adapt(source, kind):
+    if kind == 'sfw':
+        # The unified UI exposes only the per-chat switch. Retire the hidden
+        # legacy master gate without changing any per-chat preference.
+        marker = '    const settings = context.extensionSettings[MODULE_NAME];'
+        assert source.count(marker) == 1
+        source = source.replace(marker, marker + """
+    if (settings.enabled !== true) {
+        settings.enabled = true;
+        context.saveSettingsDebounced?.();
+    }
+""", 1)
     # Apply the all-tag comparison after the old report/fence/translation cleanup.
     # Retain the prior canonicalizer solely for evidence-based snapshot migration.
     marker = 'function canonicalSceneBody(text) {'
