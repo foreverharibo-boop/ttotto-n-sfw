@@ -2,7 +2,7 @@ import { diagnosticSafeScript, diagnosticWriteTrace } from './diagnostics.js';
 import { createDiagnosticHooks } from './diagnostic-hooks.js';
 const define = Object.defineProperty;
 
-export const CONFLICT_NOTE = 'Write traces identify synchronous callers, not proven root causes. Watched chat-slot replacements and hooked DOM/descriptor operations retain caller stacks. Async parents cover timers, animation frames, microtasks and synchronous event dispatch while recording; native await continuations and previously registered callbacks may have no parent. Poll-only observations remain unattributed. Saved native references, direct delete, whole chat-array replacement, other realms/devices, changes before recording and silently handled errors can bypass hooks. Loaded scripts are not an enabled-extension inventory. Only the latest assistant reply is watched. No dialogue, translation, prompts, error messages, request bodies, keys, or full URLs are exported. Records stay in page memory and disappear on reload.';
+export const CONFLICT_NOTE = 'Write traces identify synchronous callers, not proven root causes. Watched chat-slot replacements and hooked DOM/descriptor operations retain caller stacks. Async parents cover synchronous event dispatch only. Native timers, animation frames and microtasks are not wrapped. DOM write stacks/snapshots are sampled at most four times per second; hooks.skippedDom reports omitted operations. Poll-only observations remain unattributed. Saved native references, direct delete, whole chat-array replacement, other realms/devices, changes before recording and silently handled errors can bypass hooks. Loaded scripts are not an enabled-extension inventory. Only the latest assistant reply is watched. No dialogue, translation, prompts, error messages, request bodies, keys, or full URLs are exported. Records stay in page memory and disappear on reload.';
 const FIELDS = ['send_date', 'gen_started', 'gen_finished', 'swipe_id'];
 const EXTRA_FIELDS = ['token_count', 'display_text', 'reasoning_duration', 'time_to_first_token'];
 const ERROR_NAMES = new Set(['Error', 'TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'AbortError', 'TimeoutError']);
@@ -301,3 +301,4 @@ export function createConflictDiagnostics(host) {
     }
     return { sync, event, stop, clear, report, bodyEvent };
 }
+

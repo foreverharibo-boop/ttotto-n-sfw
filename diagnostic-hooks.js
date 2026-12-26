@@ -6,6 +6,15 @@ const apply = Reflect.apply;
 
 export function createDiagnosticHooks(host) {
     let active = false, generation = 0, busy = false, parents = [];
+    // Budget BEFORE stack capture and DOM snapshots, not just before storing rows.
+    let domWindow = -Infinity, domSamples = 0, skippedDom = 0;
+    const clock = () => globalThis.performance?.now?.() ?? Date.now();
+    function allowDomSample() {
+        const now = clock();
+        if (now - domWindow >= 1000) { domWindow = now; domSamples = 0; }
+        if (domSamples >= 4) { skippedDom++; return false; }
+        domSamples++; return true;
+    }
     const patches = [], unavailable = new Set();
     const attempt = fn => { try { return fn(); } catch { return undefined; } };
     const live = () => active && Boolean(attempt(host.live));
@@ -31,7 +40,7 @@ export function createDiagnosticHooks(host) {
         return (original, enabled) => function (...args) {
             // No argument values, HTML, selector strings, or DOM nodes enter the report.
             const observe = !busy && enabled() && attempt(() => host.domRelevant(this));
-            if (!observe) return apply(original, this, args);
+            if (!observe || !allowDomSample()) return apply(original, this, args);
             const trace = diagnosticWriteTrace(new Error().stack);
             const before = attempt(host.domSnapshot);
             busy = true;
@@ -86,21 +95,8 @@ export function createDiagnosticHooks(host) {
             });
         }
     }
-    function installScheduling() {
-        for (const key of ['setTimeout', 'setInterval', 'requestAnimationFrame', 'queueMicrotask']) {
-            patch(globalThis, key, key, (original, enabled) => function (callback, ...args) {
-                if (!enabled() || typeof callback !== 'function') return apply(original, this, [callback, ...args]);
-                const chain = cause(key, diagnosticWriteTrace(new Error().stack));
-                const token = generation;
-                const wrapped = function (...values) {
-                    if (token !== generation || !enabled()) return apply(callback, this, values);
-                    return within(chain, callback, this, values);
-                };
-                // Keep native return handles, callback receiver/arguments, cancellation and throws.
-                return apply(original, this, [wrapped, ...args]);
-            });
-        }
-    }
+    // Keep native timers, rAF and microtasks untouched. Wrapping every foreign
+    // callback adds stacks on hot paths and hides its true performance attribution.
     function installArrays() {
         for (const key of ['splice', 'push', 'pop', 'shift', 'unshift', 'sort', 'reverse', 'fill', 'copyWithin']) {
             patch(Array.prototype, key, `Array.${key}`, (original, enabled) => function (...args) {
@@ -181,8 +177,8 @@ export function createDiagnosticHooks(host) {
     }
     function start() {
         if (active) return;
-        active = true; generation++; unavailable.clear();
-        installDom(); installDescriptors(); installScheduling(); installEvents(); installConsole(); installArrays();
+        active = true; generation++; unavailable.clear(); domWindow = -Infinity; domSamples = skippedDom = 0;
+        installDom(); installDescriptors(); installEvents(); installConsole(); installArrays();
     }
     function stop() {
         active = false; generation++; parents = [];
@@ -201,7 +197,8 @@ export function createDiagnosticHooks(host) {
             const current = attempt(() => descriptor(entry.target, entry.key));
             ((entry.setter ? current?.set : current?.value) === entry.replacement ? installed : displaced).push(entry.label);
         }
-        return { active, installed, displaced, unavailable: [...unavailable] };
+        return { active, installed, displaced, unavailable: [...unavailable], schedulingWrapped: false, domSamplesPerSecond: 4, skippedDom };
     }
     return { start, stop, status, parents: () => parents };
 }
+

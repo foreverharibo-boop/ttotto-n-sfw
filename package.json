@@ -1,6 +1,6 @@
 {
   "name": "ttotto-unified",
-  "version": "0.2.45",
+  "version": "0.2.46",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,3 +11,4 @@
     "test:layout": "node --test tests/browser-layout.mjs"
   }
 }
+

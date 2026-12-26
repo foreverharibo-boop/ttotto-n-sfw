@@ -101,12 +101,38 @@ test('event return promise is untouched and await continuations are not assigned
     assert.deepEqual(f.events.find(row => row.operation === 'Node.textContent').asyncParents, []);
 });
 
-test('pending microtask cannot leak its scheduler context into independent writes', async t => {
+test('native microtasks retain direct writer without adding scheduler ancestry', async t => {
     const f = fixture(t); f.hooks.start();
     await new Promise(resolve => vm.runInNewContext('queueMicrotask(()=>{node.textContent="PRIVATE";resolve()})',
         { node: f.node, queueMicrotask, resolve }, { filename: 'http://local/scripts/extensions/third-party/microtask/index.js' }));
     const row = f.events.find(row => row.operation === 'Node.textContent');
-    assert.equal(row.asyncParents[0].kind, 'queueMicrotask');
-    assert.equal(row.asyncParents[0].writeTrace[0].script, '/scripts/extensions/third-party/microtask/index.js');
+    assert.deepEqual(row.asyncParents, []);
+    assert.equal(row.writeTrace[0].script, '/scripts/extensions/third-party/microtask/index.js');
     f.node.textContent = 'independent'; assert.deepEqual(f.events.at(-1).asyncParents, []);
+});
+
+
+test('diagnostic start never replaces scheduling APIs', t => {
+    const f = fixture(t);
+    const keys = ['setTimeout', 'setInterval', 'requestAnimationFrame', 'queueMicrotask'];
+    const before = keys.map(key => Object.getOwnPropertyDescriptor(globalThis, key));
+    f.hooks.start();
+    keys.forEach((key, i) => assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, key), before[i]));
+    assert.equal(f.hooks.status().schedulingWrapped, false);
+});
+
+test('DOM storms cap expensive snapshots but preserve every write and reset budget', t => {
+    const f = fixture(t), old = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+    let now = 100, snapshots = 0, writes = 0;
+    Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } });
+    const hooks = createDiagnosticHooks({ live: () => true, raw: () => ({}),
+        domRelevant: target => target === f.node, domSnapshot: () => { snapshots++; return {}; },
+        domOperation: () => { writes++; }, targetFields: () => [], arrayRelevant: () => false });
+    t.after(() => { hooks.stop(); if (old) Object.defineProperty(globalThis, 'performance', old); else delete globalThis.performance; });
+    hooks.start();
+    for (let i = 0; i < 100; i++) f.node.textContent = String(i);
+    assert.equal(f.node.textContent, '99'); assert.equal(snapshots, 4); assert.equal(writes, 4);
+    assert.equal(hooks.status().skippedDom, 96);
+    now += 1000; f.node.textContent = 'next'; assert.equal(snapshots, 5);
+    hooks.stop(); f.node.textContent = 'stopped'; assert.equal(snapshots, 5);
 });

@@ -1607,3 +1607,21 @@ for (const existingUnified of [false, true]) test(`SFW hidden master OFF is repa
         assert.equal(r.runtime.features.nsfw.getSettings().exitBridge, true);
     } finally { r.runtime.stop(); }
 });
+
+
+test('diagnostic flag hot path does not normalize engine settings', async () => {
+    const f = setup(); await f.runtime.start({ withUi: false });
+    const methods = Object.fromEntries(['sfw', 'nsfw'].map(kind => [kind, f.runtime.features[kind].getSettings]));
+    try {
+        const engines = f.runtime.settings().engines;
+        engines.sfw.diagnosticsEnabled = false; engines.nsfw.diagnosticsEnabled = false;
+        for (const kind of ['sfw', 'nsfw']) f.runtime.features[kind].getSettings = () => { throw new Error('unexpected settings normalization'); };
+        for (let i = 0; i < 1000; i++) assert.equal(f.runtime.diagnosticsEnabled(), false);
+        engines.nsfw.diagnosticsEnabled = true; assert.equal(f.runtime.diagnosticsEnabled(), true);
+        engines.nsfw.diagnosticsEnabled = false; engines.sfw.diagnosticsEnabled = true;
+        assert.equal(f.runtime.diagnosticsEnabled(), true);
+    } finally {
+        for (const kind of ['sfw', 'nsfw']) f.runtime.features[kind].getSettings = methods[kind];
+        f.runtime.stop();
+    }
+});

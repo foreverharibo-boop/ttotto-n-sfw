@@ -159,7 +159,12 @@ export function createRuntime(getContext, { onUi = () => {}, open = () => {}, no
     const core = createSceneCore({ raw: getContext, ready: chatReady, publish: publishPrompt, changed: uiChanged,
         diagnosticEvent: (...args) => conflicts?.bodyEvent(...args),
         diagnosticFault: error => { const task = diagnosticCall('begin', 'core', 'prepareInjection'); diagnosticCall('fail', task, error); diagnosticCall('end', task); } }, features);
-    const diagnosticsEnabled = () => kinds.some(kind => features[kind].getSettings().diagnosticsEnabled);
+    // This check runs inside global diagnostic hooks. Reading a flag must not
+    // normalize both engines' settings or trigger diagnostic setter work.
+    const diagnosticsEnabled = () => {
+        const engines = getContext().extensionSettings?.[SETTINGS_KEY]?.engines;
+        return kinds.some(kind => Boolean(engines?.[kind]?.diagnosticsEnabled));
+    };
     internal = createInternalDiagnostics({ live: () => chatReady() && diagnosticsEnabled(), scope: () => getContext().chatMetadata,
         flags: () => Object.fromEntries(kinds.map(kind => [kind, features[kind].diagnosticRuntimeState()])),
         roots: () => {
@@ -267,6 +272,7 @@ export function createRuntime(getContext, { onUi = () => {}, open = () => {}, no
         diagnosticsEnabled, setDiagnosticsEnabled,
         clearDiagnostics: () => { features.sfw.clearDiagnostics(); features.nsfw.clearDiagnostics(); conflicts.clear(); internal.clear(); },
         intercept, chatReady, owner: ownerNow, get active() { return active; },
-        diagnostics: () => ({ extension: SETTINGS_KEY, version: '0.2.45', owner: ownerNow(), core: core.diagnostics(), conflicts: conflicts.report(),
+        diagnostics: () => ({ extension: SETTINGS_KEY, version: '0.2.46', owner: ownerNow(), core: core.diagnostics(), conflicts: conflicts.report(),
             internal: internal.report(), sfw: JSON.parse(features.sfw.diagnosticReport()), nsfw: JSON.parse(features.nsfw.diagnosticReport()) }) };
 }
+

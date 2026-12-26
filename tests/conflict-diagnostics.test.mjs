@@ -174,15 +174,15 @@ test('chat splice, clearing and insertion preserve array behavior and rebind imm
     assert.deepEqual(JSON.parse(JSON.stringify(f.raw.chat)), [JSON.parse(JSON.stringify(old))]);
 });
 
-test('timer writes retain the scheduler separately from the direct writer; disable restores timers', async t => {
+test('native timer writes retain direct writer without wrapping the scheduler', async t => {
     const f = setup(t), timer = globalThis.setTimeout; f.tracker.sync();
     const write = vm.runInNewContext('(function(message){message.extra.token_count=3095})', {}, { filename: 'http://local/script.js' });
     await new Promise(resolve => vm.runInNewContext('setTimeout(function(){write(message);resolve()},0)',
         { setTimeout, write, message: f.raw.chat[0], resolve }, { filename: 'http://local/scripts/extensions/third-party/scheduler/index.js' }));
     const row = f.tracker.report().events.find(row => row.stage === 'field_write');
     assert.equal(row.data.writeTrace[0].script, '/script.js');
-    assert.equal(row.data.asyncParents[0].kind, 'setTimeout');
-    assert.equal(row.data.asyncParents[0].writeTrace[0].script, '/scripts/extensions/third-party/scheduler/index.js');
+    assert.deepEqual(row.data.asyncParents, []);
+    assert.equal(globalThis.setTimeout, timer);
     f.raw.chat[0].extra.token_count = 4;
     assert.deepEqual(f.tracker.report().events.filter(row => row.stage === 'field_write').at(-1).data.asyncParents, []);
     f.tracker.stop(); assert.equal(globalThis.setTimeout, timer);
@@ -225,3 +225,4 @@ test('scene panel and readonly input changes are observed separately from the un
     assert.notDeepEqual(row.data.before.panels[0].controls, row.data.after.panels[0].controls);
     assert.doesNotMatch(JSON.stringify(f.tracker.report()), /PRIVATE/);
 });
+
